@@ -384,6 +384,92 @@ namespace IW
 				}
 				return Extrude(Type, Quarter);
 			}
+			if (Type == "curved_wedge")
+			{
+				// Level at the tall -X end, down to a thin edge at +X.
+				Outline2 Ramp = {{-0.5, -0.5}};
+				const int RampSteps = 16;
+				for (int Step = RampSteps; Step >= 0; --Step)
+				{
+					const double T = (double)Step / RampSteps;
+					Ramp.push_back({-0.5 + T, -0.5 + (1.0 - T * T)});
+				}
+				return Extrude(Type, Ramp);
+			}
+			if (Type == "rounded_wedge" || Type == "half_cone" || Type == "half_frustum")
+			{
+				MeshData Mesh;
+				const bool bRamp = Type == "rounded_wedge";
+				const double Top = Type == "half_frustum" ? 0.5 : 0.0;
+				const int Rows = 12;
+				const int Cols = bRamp ? 16 : 12;
+				std::vector<std::vector<Vec3>> Grid((size_t)Rows + 1);
+				for (int I = 0; I <= Rows; ++I)
+				{
+					const double T = (double)I / Rows;
+					for (int J = 0; J <= Cols; ++J)
+					{
+						const double Angle = (double)J / Cols * kPi;
+						if (bRamp)
+						{
+							const double Height = 1.0 - T * T;
+							Grid[(size_t)I].push_back(Vec3(-0.5 + T, -0.5 + Height * std::sin(Angle), 0.5 * std::cos(Angle)));
+						}
+						else
+						{
+							const double K = 1.0 - (1.0 - Top) * T;
+							Grid[(size_t)I].push_back(Vec3(0.5 * K * std::cos(Angle), -0.5 + K * std::sin(Angle), -0.5 + T));
+						}
+					}
+				}
+				const Vec3 Inside = bRamp ? Vec3(-0.25, -0.45, 0) : Vec3(0, -0.4, -0.25);
+				for (int I = 0; I < Rows; ++I)
+				{
+					for (int J = 0; J < Cols; ++J)
+					{
+						const Vec3& P00 = Grid[(size_t)I][(size_t)J];
+						const Vec3& P10 = Grid[(size_t)I + 1][(size_t)J];
+						const Vec3& P11 = Grid[(size_t)I + 1][(size_t)J + 1];
+						const Vec3& P01 = Grid[(size_t)I][(size_t)J + 1];
+						AddTriangle(Mesh, 0, P00, P10, P11, (P00 + P10 + P11) / 3.0 - Inside);
+						AddTriangle(Mesh, 0, P00, P11, P01, (P00 + P11 + P01) / 3.0 - Inside);
+					}
+				}
+				if (bRamp)
+				{
+					const Vec3 Back(-0.5, -0.5, 0);
+					for (int J = 0; J < Cols; ++J)
+					{
+						AddTriangle(Mesh, 0, Back, Grid[0][(size_t)J], Grid[0][(size_t)J + 1], Vec3(-1, 0, 0));
+					}
+				}
+				else
+				{
+					const Vec3 Back(0, -0.5, -0.5);
+					for (int J = 0; J < Cols; ++J)
+					{
+						AddTriangle(Mesh, 0, Back, Grid[0][(size_t)J + 1], Grid[0][(size_t)J], Vec3(0, 0, -1));
+					}
+					if (Top > 0.0)
+					{
+						const Vec3 Front(0, -0.5, 0.5);
+						for (int J = 0; J < Cols; ++J)
+						{
+							AddTriangle(Mesh, 0, Front, Grid[(size_t)Rows][(size_t)J], Grid[(size_t)Rows][(size_t)J + 1], Vec3(0, 0, 1));
+						}
+					}
+				}
+				for (int I = 0; I < Rows; ++I)
+				{
+					const Vec3& A = Grid[(size_t)I][0];
+					const Vec3& B = Grid[(size_t)I + 1][0];
+					const Vec3& C = Grid[(size_t)I + 1][(size_t)Cols];
+					const Vec3& D = Grid[(size_t)I][(size_t)Cols];
+					AddTriangle(Mesh, 0, A, B, C, Vec3(0, -1, 0));
+					AddTriangle(Mesh, 0, A, C, D, Vec3(0, -1, 0));
+				}
+				return Mesh;
+			}
 			if (Type == "concave_curve")
 			{
 				// A block with a quarter disc scooped out of its (+X, +Y) corner.
@@ -463,6 +549,7 @@ namespace IW
 				"input_block", "mouse_click", "boolean_gate", "number_gate", "pid_controller", "pwm_generator",
 				"speed_sensor", "altitude_sensor", "attitude_sensor", "distance_sensor",
 				"graph_display", "instrument", "magnet", "winch", "coupler",
+				"ladder", "reload_gate", "seeker", "camera", "gamepad_input",
 			};
 			return Ids;
 		}
@@ -1011,6 +1098,43 @@ namespace IW
 				AddBox(M, BodyS, Vec3(0, 0, 0.3), Vec3(1.0, 1.0, 0.4));
 				AddFrustum(M, DetailS, Vec3(0, 0, -0.2), Z, 0.26, 0.42, 0.6, 20);
 				Tint(M, Color(0.95f, 0.72f, 0.10f));
+			}
+			else if (Type == "ladder")
+			{
+				AddBox(M, BodyS, Vec3(-0.42, 0, 0), Vec3(0.16, 1.0, 1.0));
+				AddBox(M, BodyS, Vec3(0.42, 0, 0), Vec3(0.16, 1.0, 1.0));
+				const int Rungs = 8;
+				for (int Rung = 0; Rung < Rungs; ++Rung)
+				{
+					const double Height = -0.5 + ((double)Rung + 0.5) / Rungs;
+					AddBox(M, DetailS, Vec3(0, Height, 0.1), Vec3(0.7, 0.3 / Rungs, 0.6));
+				}
+				Tint(M, Color(0.75f, 0.77f, 0.80f));
+			}
+			else if (Type == "reload_gate")
+			{
+				AddBox(M, BodyS, Vec3(0, -0.15, 0), Vec3(1.0, 0.7, 1.0));
+				AddBox(M, DetailS, Vec3(0, 0.35, 0), Vec3(0.5, 0.3, 0.96));
+				Tint(M, Color(0.95f, 0.75f, 0.15f));
+			}
+			else if (Type == "seeker")
+			{
+				AddBox(M, BodyS, Vec3(0, 0, 0.15), Vec3(0.8, 0.8, 0.7));
+				AddCylinder(M, BodyS, Vec3(0, 0, -0.25), Z, 0.36, 0.12, 20);
+				AddSphere(M, DetailS, Vec3(0, 0, -0.32), 0.18);
+				Lens(M);
+			}
+			else if (Type == "camera")
+			{
+				AddBox(M, BodyS, Vec3(0, 0, 0.18), Vec3(0.8, 0.6, 0.6));
+				AddCylinder(M, DetailS, Vec3(0, 0, -0.28), Z, 0.24, 0.32, 16);
+				Lens(M);
+			}
+			else if (Type == "gamepad_input")
+			{
+				AddBox(M, BodyS, Vec3(0, -0.2, 0), Vec3(0.9375, 0.6, 0.9375));
+				AddBox(M, DetailS, Vec3(0, 0.225, 0), Vec3(0.55, 0.22, 0.35));
+				Tint(M, Color(0.45f, 0.62f, 0.95f));
 			}
 			else
 			{

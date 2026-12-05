@@ -21,8 +21,8 @@ Godot source of truth for counts, checked against the code while writing this pl
 
 | Item | Godot Build 39 | This port's core |
 | --- | --- | --- |
-| Part types | 94 | 85 (tests assert 85) |
-| Materials | 32 | 30 (tests assert 30) |
+| Part types | 94 | 94 |
+| Materials | 32 | 32 |
 | Grid | 256 × 128 × 256 cells, cell = 0.25 m | same constants |
 | Physics rate | Jolt, 240 Hz | Chaos substeps, 240 Hz (see Hardware) |
 | Top speed | 2,000 m/s | not enforced on bodies yet |
@@ -62,29 +62,19 @@ Follow the code.
 
 Grid cell 0.25 m, 240 Hz, 256×128×256 build volume, 32 materials and 94 parts all match between the Build 39 reference and the code.
 
-## Where this port's core is behind Godot
+## Catalogue behaviour still ahead
 
-The core was snapshotted before the last Godot builds. Build 2 brings the catalogue up and updates the tests, which currently require the old counts.
+The 94 parts and 32 materials match Godot’s lists, sizes, densities and ports. These are placeable and spawn with the right mass and shape now. Their jobs land later:
 
-**Parts in Godot that are not in the core (9):**
-
-| Part | Category | Why it matters |
-| --- | --- | --- |
-| Ladder | Structural | Boarding the F-14, SR-71 and B-2. Climbable on the pad, on a spawned build and on the fleet. |
-| Curved wedge, rounded wedge, half cone, tapered half cylinder | Advanced | The SR-71 chines and the F-14's smooth canopy. |
-| Controller input | Logic | Xbox and PlayStation bindings. Every plane uses these. |
-| Camera | Misc | First person from the pilot's eyes. All five planes have one. |
-| Reload gate | Combat | Missiles and bombs. |
-| Seeker | Combat | The J-27's homing missiles, and the lock box. |
-
-**Materials in Godot that are not in the core (2):**
-
-| Material | Density | Why it matters |
-| --- | --- | --- |
-| Cobalt-titanium alloy | 220 kg/m³, 300 HP/kg, yield 6,000 MPa | The whole J-27 except the gear. |
-| Depleted uranium | 19,050 kg/m³ | Cannon shells. |
-
-Everything else in the 85 / 30 lists is in `IWParts.cpp` and `IWMaterials.cpp`, including settings and signal ports.
+| Part or material | What it does not do yet |
+| --- | --- |
+| Ladder | Climbing (Build 4). Stowed hides it only once logic runs. |
+| Curved wedge, rounded wedge, half cone, tapered half cylinder | Nothing mechanical. They are shapes. |
+| Controller input | Reading a gamepad (Build 7). It is a hidden control part, like a key input. |
+| Camera | Moving the view (Build 4). It is weightless and hidden once spawned, and it may overlap anything. |
+| Reload gate | Releasing and rebuilding a payload (Build 12). |
+| Seeker | Locking and steering (Build 12). |
+| Cobalt-titanium, depleted uranium | Stats only (220 kg/m³ and 6,000 MPa; 19,050 kg/m³). Stress and damage use them when those systems exist. |
 
 ## Hardware defaults (RTX 3070 Ti, Ryzen 7 3700X, 32 GB)
 
@@ -131,9 +121,9 @@ Status is **Core only** unless the row says **Missing**. Build 1 can place every
 
 **Basic (5, all present):** block, wedge, triangle wedge, cylinder, sphere.
 
-**Structural:** half block, plate, post, rod. **Missing:** ladder.
+**Structural:** half block, plate, post, rod, ladder.
 
-**Advanced:** corner wedge, inverse corner, pyramid, cone, tapered cylinder, hemisphere, half cylinder, convex curve, concave curve, arch, ring, pipe, torus. **Missing:** curved wedge, rounded wedge, half cone, tapered half cylinder.
+**Advanced:** corner wedge, inverse corner, pyramid, cone, tapered cylinder, hemisphere, half cylinder, convex curve, curved wedge, rounded wedge, half cone, tapered half cylinder, concave curve, arch, ring, pipe, torus.
 
 **Mechanical (18, all present):** motor, servo, door hinge servo, hinge, ball joint, bearing, piston, solenoid, spring, gear, bevel gear, rack, belt pulley, crankshaft, wheel, linkage bar, clutch, brake. Spawn splits them into pieces and, when the pieces land on different bodies, Build 1 creates a hinge, slide or ball joint. Nothing drives the joint. Gears do not yet correct slip. Wheels do not roll under power.
 
@@ -141,19 +131,17 @@ Status is **Core only** unless the row says **Missing**. Build 1 can place every
 
 **Aero (6, all present):** square panel, triangle panel, both dragless variants, propeller, lift-gas tank. The panel force and the centre-of-lift marker math are in the core. No force is applied in game.
 
-**Logic:** light panel, vanishing block, impact detector, input, mouse click, boolean gate, number logic, PID, PWM, speed / altitude / attitude / distance sensors, graph screen, instrument. **Missing:** controller input. Gate, PID and easing functions are in `IWLogicCore` and unit-tested. They do not run.
+**Logic:** light panel, vanishing block, impact detector, input, mouse click, controller input, boolean gate, number logic, PID, PWM, speed / altitude / attitude / distance sensors, graph screen, instrument. Gate, PID and easing functions are in `IWLogicCore` and unit-tested. They do not run.
 
-**Combat:** explosive, machine gun, hit-scan gun, large cannon, ammo generator. **Missing:** reload gate, seeker. No shots, blasts or reloads.
+**Combat:** explosive, machine gun, hit-scan gun, large cannon, ammo generator, reload gate, seeker. No shots, blasts, reloads or homing yet.
 
-**Misc:** seat, anchor, dynamic offsetter, electromagnet, winch, coupler. **Missing:** camera. You cannot sit, tow or couple. An anchor fixes its body.
+**Misc:** seat, camera, anchor, dynamic offsetter, electromagnet, winch, coupler. You cannot sit, look through the camera, tow or couple. An anchor fixes its body.
 
-Hidden control parts (inputs, gates, PID, PWM, mouse, and later the camera) have no mass and no body once spawned. Build 1 does that. They still show on the pad while you build.
+Hidden control parts (inputs, gates, PID, PWM, mouse, controller input and the camera) have no mass and no body once spawned. They still show on the pad while you build.
 
-### Materials (30 present, 2 missing)
+### Materials (32)
 
-Present, lightest first: foam, balsa, cork, wood, oak, ice, plastic, rubber, nylon, acrylic, Kevlar, carbon fiber, magnesium, fiberglass, brick, concrete, glass, aluminum, granite, diamond, titanium, cast iron, steel, brass, copper, silver, lead, tungsten, gold, frictionless.
-
-Missing: cobalt-titanium, depleted uranium.
+Present, lightest first: foam, balsa, cobalt-titanium, cork, wood, oak, ice, plastic, rubber, nylon, acrylic, Kevlar, carbon fiber, magnesium, fiberglass, brick, concrete, glass, aluminum, granite, diamond, titanium, cast iron, steel, brass, copper, silver, lead, depleted uranium, tungsten, gold, frictionless.
 
 Build 1 uses density (mass), friction (the sqrt trick) and the default colour. It does not use HP, yield, metallic/roughness maps, or the generated textures in the Godot repo (`textures/materials/`). Glass, acrylic and diamond are opaque for now. Frictionless parts freeze their body.
 
@@ -247,7 +235,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 | Build | What you test when it is done |
 | --- | --- |
 | **1 (done, then fixed)** | You start on the Wild Horse Island apron, hangar behind you, build pad in front. Cursor stays visible. Left-click places, right-click deletes, the ghost shows valid and invalid. Enter spawns rigid bodies. |
-| **2** | Catalogue matches Godot: the 9 parts and 2 materials, geometry, ports, settings. Tests updated off the old 85 / 30 counts. Place a ladder and a curved wedge and see them. |
+| **2 (this branch)** | Catalogue matches Godot: 94 parts and 32 materials. The nine new parts and two materials can be placed and spawned. Climbing, the camera view, controller signals, reload gates and seekers do their jobs in later builds. The HUD reads `Ideal World UE5 - Build N`. Bump `IWBuild::Number` when cutting the next one. |
 | **3** | The rest of build mode: paint, config (size and settings and links), transform, copy and paste, grab, scale, sub-assemblies, a save list that can open any file in `saves/`. |
 | **4** | Sit in a seat, stand, camera part, ladder climb, and push a body with a force instead of the physics engine. Third person already zooms. |
 | **5** | Machines do their jobs: motors, servos, hinges with limits, pistons, wheels, gears with the slip correction, springs, clutches, brakes. A gearbox on the pad spins at the ratio you asked for. |

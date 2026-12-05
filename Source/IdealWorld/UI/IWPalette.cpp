@@ -21,6 +21,8 @@ void SIWPalette::Construct(const FArguments& InArgs, AIWSession* InSession)
 	static const char* Hotbar[] = {
 		"block", "wedge", "cylinder", "sphere", "slab", "plate", "post",
 		"aero_panel", "wheel", "thruster", "seat", "motor", "hinge", "gear",
+		"ladder", "curved_wedge", "rounded_wedge", "half_cone", "half_frustum",
+		"camera", "reload_gate", "seeker", "gamepad_input",
 	};
 
 	TSharedRef<SHorizontalBox> Parts = SNew(SHorizontalBox);

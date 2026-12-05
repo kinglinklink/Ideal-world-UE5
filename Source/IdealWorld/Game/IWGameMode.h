@@ -15,6 +15,7 @@ class IDEALWORLD_API AIWGameMode : public AGameModeBase
 public:
 	AIWGameMode();
 	virtual void StartPlay() override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
 	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer, const FTransform& SpawnTransform) override;
 
 	UPROPERTY()
