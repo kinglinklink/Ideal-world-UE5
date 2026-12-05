@@ -1,0 +1,248 @@
+#include "IWPawn.h"
+
+#include "IWGameMode.h"
+#include "IWSession.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	constexpr float Radius = 30.0f;
+	constexpr float HalfHeight = 90.0f;
+}
+
+AIWPawn::AIWPawn()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+	bUseControllerRotationYaw = false;
+
+	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
+	Capsule->InitCapsuleSize(Radius, HalfHeight);
+	Capsule->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Capsule->SetCollisionObjectType(ECC_Pawn);
+	Capsule->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Capsule->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	Capsule->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	Capsule->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+	Capsule->SetGenerateOverlapEvents(false);
+	SetRootComponent(Capsule);
+
+	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
+	Arm->SetupAttachment(Capsule);
+	Arm->SetRelativeLocation(FVector(0.0f, 0.0f, 60.0f));
+	Arm->TargetArmLength = 0.0f;
+	Arm->bUsePawnControlRotation = true;
+	Arm->bDoCollisionTest = true;
+	Arm->ProbeSize = 12.0f;
+	Arm->bInheritRoll = false;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(Arm, USpringArmComponent::SocketName);
+	Camera->bUsePawnControlRotation = false;
+	Camera->SetFieldOfView(90.0f);
+
+	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	BodyMesh->SetupAttachment(Capsule);
+	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BodyMesh->SetCastShadow(true);
+	BodyMesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.8f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (Cylinder.Succeeded()) { BodyMesh->SetStaticMesh(Cylinder.Object); }
+}
+
+void AIWPawn::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		if (UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(Base, this))
+		{
+			Skin->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.25f, 0.38f, 0.62f));
+			BodyMesh->SetMaterial(0, Skin);
+		}
+	}
+	FindSession();
+	if (AController* Owned = GetController())
+	{
+		Owned->SetControlRotation(FRotator(-12.0f, 40.0f, 0.0f));
+	}
+}
+
+void AIWPawn::FindSession()
+{
+	if (Session) { return; }
+	const AIWGameMode* Mode = GetWorld() ? Cast<AIWGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
+	if (Mode) { Session = Mode->Session; }
+}
+
+void AIWPawn::TeleportFeet(const FVector& FeetCm, const FRotator& Look)
+{
+	SetActorLocation(FeetCm + FVector(0.0f, 0.0f, HalfHeight));
+	Velocity = FVector::ZeroVector;
+	bGrounded = true;
+	if (AController* Owned = GetController()) { Owned->SetControlRotation(Look); }
+}
+
+bool AIWPawn::ProbeGround() const
+{
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(IWGround), false, this);
+	FHitResult Hit;
+	const FVector Start = GetActorLocation();
+	const bool bHit = GetWorld()->SweepSingleByObjectType(
+		Hit, Start, Start - FVector(0.0f, 0.0f, 8.0f), FQuat::Identity, Objects,
+		FCollisionShape::MakeCapsule(Radius - 1.0f, HalfHeight), Params);
+	return bHit && !Hit.bStartPenetrating && Hit.Normal.Z > 0.55f;
+}
+
+void AIWPawn::Look(float DeltaSeconds)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) { return; }
+	float DX = 0.0f, DY = 0.0f;
+	PC->GetInputMouseDelta(DX, DY);
+	FRotator Rot = PC->GetControlRotation();
+	Rot.Yaw += DX * 0.07f;
+	Rot.Pitch = FMath::Clamp(Rot.Pitch - DY * 0.07f, -85.0f, 85.0f);
+	Rot.Roll = 0.0f;
+	PC->SetControlRotation(Rot);
+	if (BodyMesh)
+	{
+		BodyMesh->SetWorldRotation(FRotator(0.0f, Rot.Yaw, 0.0f));
+		BodyMesh->SetVisibility(Arm->TargetArmLength > 50.0f);
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))
+	{
+		Arm->TargetArmLength = FMath::Max(0.0f, Arm->TargetArmLength - 200.0f);
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))
+	{
+		Arm->TargetArmLength = FMath::Min(8000.0f, Arm->TargetArmLength + 200.0f);
+	}
+	(void)DeltaSeconds;
+}
+
+void AIWPawn::Move(float DeltaSeconds)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) { return; }
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.0f, 0.05f);
+	const FRotator Yaw(0.0f, PC->GetControlRotation().Yaw, 0.0f);
+	const FVector Forward = FRotationMatrix(Yaw).GetUnitAxis(EAxis::X);
+	const FVector Right = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+	FVector Wish = FVector::ZeroVector;
+	if (PC->IsInputKeyDown(EKeys::W)) { Wish += Forward; }
+	if (PC->IsInputKeyDown(EKeys::S)) { Wish -= Forward; }
+	if (PC->IsInputKeyDown(EKeys::D)) { Wish += Right; }
+	if (PC->IsInputKeyDown(EKeys::A)) { Wish -= Right; }
+	const bool bRun = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	Wish = Wish.GetClampedToMaxSize(1.0f) * (bRun ? 750.0f : 400.0f);
+	Velocity.X = Wish.X;
+	Velocity.Y = Wish.Y;
+
+	if (bGrounded && PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+	{
+		Velocity.Z = 400.0f;
+		bGrounded = false;
+	}
+	else
+	{
+		Velocity.Z += -981.0f * Dt;
+		if (bGrounded && Velocity.Z < 0.0f) { Velocity.Z = -40.0f; }
+	}
+
+	const FVector Delta = Velocity * Dt;
+	FHitResult VerticalHit;
+	Capsule->MoveComponent(FVector(0.0f, 0.0f, Delta.Z), GetActorQuat(), true, &VerticalHit);
+	if (VerticalHit.bStartPenetrating)
+	{
+		Capsule->MoveComponent(VerticalHit.Normal * (VerticalHit.PenetrationDepth + 1.0f), GetActorQuat(), false);
+	}
+	else if (VerticalHit.bBlockingHit)
+	{
+		if (VerticalHit.Normal.Z > 0.55f) { Velocity.Z = 0.0f; bGrounded = true; }
+		else if (Velocity.Z > 0.0f) { Velocity.Z = 0.0f; }
+	}
+
+	const FVector Horizontal(Delta.X, Delta.Y, 0.0f);
+	if (!Horizontal.IsNearlyZero())
+	{
+		FHitResult SideHit;
+		Capsule->MoveComponent(Horizontal, GetActorQuat(), true, &SideHit);
+		if (SideHit.bBlockingHit && !SideHit.bStartPenetrating)
+		{
+			const FVector Remaining = Horizontal * (1.0f - SideHit.Time);
+			const FVector Before = GetActorLocation();
+			FHitResult UpHit;
+			Capsule->MoveComponent(FVector(0.0f, 0.0f, 55.0f), GetActorQuat(), true, &UpHit);
+			FHitResult StepHit;
+			Capsule->MoveComponent(Remaining, GetActorQuat(), true, &StepHit);
+			const bool bStepped = !StepHit.bStartPenetrating && (!StepHit.bBlockingHit || StepHit.Time > 0.5f);
+			if (!bStepped)
+			{
+				SetActorLocation(Before);
+				const FVector Slide = FVector::VectorPlaneProject(Remaining, SideHit.Normal);
+				Capsule->MoveComponent(Slide, GetActorQuat(), true, nullptr);
+			}
+			else
+			{
+				FHitResult DownHit;
+				Capsule->MoveComponent(FVector(0.0f, 0.0f, -55.0f), GetActorQuat(), true, &DownHit);
+				if (DownHit.bBlockingHit && DownHit.Normal.Z > 0.55f)
+				{
+					bGrounded = true;
+					if (Velocity.Z < 0.0f) { Velocity.Z = 0.0f; }
+				}
+			}
+		}
+	}
+
+	bGrounded = ProbeGround();
+	if (bGrounded && Velocity.Z < 0.0f) { Velocity.Z = 0.0f; }
+
+	if (GetActorLocation().Z < -2000.0f)
+	{
+		TeleportFeet(FVector(800.0f, 800.0f, 0.0f), FRotator(-12.0f, 40.0f, 0.0f));
+	}
+}
+
+void AIWPawn::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !IsLocallyControlled()) { return; }
+	Look(DeltaSeconds);
+	Move(DeltaSeconds);
+	FindSession();
+	if (!Session || !Camera) { return; }
+	Session->Aim(Camera->GetComponentLocation(), Camera->GetForwardVector());
+
+	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+	if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) { Session->PrimaryUse(); }
+	if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { Session->DeleteHover(); }
+	if (PC->WasInputKeyJustPressed(EKeys::One)) { Session->SetTool(1); }
+	if (PC->WasInputKeyJustPressed(EKeys::Two)) { Session->SetTool(2); }
+	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::R)) { Session->Turn(0); }
+	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::T)) { Session->Turn(1); }
+	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::Y)) { Session->Turn(2); }
+	if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { Session->CyclePart(-1); }
+	if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { Session->CyclePart(1); }
+	if (PC->WasInputKeyJustPressed(EKeys::Hyphen)) { Session->CycleMaterial(-1); }
+	if (PC->WasInputKeyJustPressed(EKeys::Equals)) { Session->CycleMaterial(1); }
+	if (bCtrl && PC->WasInputKeyJustPressed(EKeys::Z)) { Session->Undo(); }
+	if (bCtrl && PC->WasInputKeyJustPressed(EKeys::Y)) { Session->Redo(); }
+	if (PC->WasInputKeyJustPressed(EKeys::Enter)) { Session->ToggleSpawn(); }
+	if (PC->WasInputKeyJustPressed(EKeys::F5)) { Session->QuickSave(); }
+	if (PC->WasInputKeyJustPressed(EKeys::F9)) { Session->LoadNamed(TEXT("example-gate.json")); }
+	if (PC->WasInputKeyJustPressed(EKeys::F10)) { Session->LoadNamed(TEXT("ring-test.json")); }
+}

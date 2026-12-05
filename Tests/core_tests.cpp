@@ -8,6 +8,7 @@
 #include "IWLogicCore.h"
 #include "IWMaterials.h"
 #include "IWParts.h"
+#include "IWPlacement.h"
 #include "IWSaveFormat.h"
 #include "IWSpawnPlan.h"
 
@@ -284,6 +285,35 @@ static void TestSpawnPlan(const std::string& SavesDir)
 	EXPECT(Drag.size() == 3 && std::fabs(Drag[0].Area - 1.0) < 1e-9, "drag outline 1 m^2: %f", Drag[0].Area);
 }
 
+static void TestPlacement()
+{
+	BuildModel Model;
+	const AimResult Pad = Placement::Aim(Model, Vec3(0.125, 2.0, 0.125), Vec3(0, -1, 0), 400.0);
+	EXPECT(Pad.bHasTarget && Pad.HitUid == 0 && Pad.Axis == 1 && Pad.FaceSign == 1, "ray hits the pad");
+	const PartRecord First = Placement::MakeRecord("block", Basis(), "plastic", Color(), Pad);
+	EXPECT(First.Pos == IVec3(100, 100, 100), "first block sits in the first cell (%d %d %d)", First.Pos.X, First.Pos.Y, First.Pos.Z);
+	EXPECT(Model.CanPlace(First).empty(), "first block fits");
+	EXPECT(Model.AddPart(First) != 0, "placed");
+
+	const AimResult Top = Placement::Aim(Model, Vec3(0.125, 2.0, 0.125), Vec3(0, -1, 0), 400.0);
+	EXPECT(Top.bHasTarget && Top.HitUid != 0 && Top.Normal.Y > 0.9, "ray hits the block's top");
+	const PartRecord Stacked = Placement::MakeRecord("block", Basis(), "plastic", Color(), Top);
+	EXPECT(Stacked.Pos == IVec3(100, 300, 100), "second block stacks (%d %d %d)", Stacked.Pos.X, Stacked.Pos.Y, Stacked.Pos.Z);
+
+	const AimResult Side = Placement::Aim(Model, Vec3(1.0, 0.125, 0.125), Vec3(-1, 0, 0), 400.0);
+	EXPECT(Side.bHasTarget && Side.Axis == 0, "ray hits the side");
+	const PartRecord Beside = Placement::MakeRecord("block", Basis(), "plastic", Color(), Side);
+	EXPECT(Beside.Pos == IVec3(300, 100, 100), "block beside (%d %d %d)", Beside.Pos.X, Beside.Pos.Y, Beside.Pos.Z);
+
+	const AimResult Miss = Placement::Aim(Model, Vec3(-1.0, 2.0, 0.125), Vec3(0, -1, 0), 400.0);
+	EXPECT(!Miss.bHasTarget, "off the pad is not a target");
+
+	PartRecord Overlap = First;
+	Overlap.Material = "wood";
+	EXPECT(Model.CanPlace(Overlap) == "Materials must be homogeneous to overlap.", "another material may not occupy the same space");
+	EXPECT(Model.CanPlace(Stacked).empty(), "same material stacks");
+}
+
 static void TestLogic()
 {
 	Logic::GateState S;
@@ -319,6 +349,7 @@ int main(int Argc, char** Argv)
 	TestRules();
 	TestGeometry();
 	TestSpawnPlan(SavesDir);
+	TestPlacement();
 	TestLogic();
 	std::printf("%d checks, %d failures\n", Checks, Failures);
 	return Failures == 0 ? 0 : 1;

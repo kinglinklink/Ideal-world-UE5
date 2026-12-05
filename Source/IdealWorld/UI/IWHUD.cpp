@@ -1,0 +1,63 @@
+#include "IWHUD.h"
+
+#include "IWGameMode.h"
+#include "IWSession.h"
+
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+
+void AIWHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	if (!Canvas) { return; }
+
+	const float CX = Canvas->SizeX * 0.5f;
+	const float CY = Canvas->SizeY * 0.5f;
+	const FLinearColor White(0.92f, 0.94f, 0.96f);
+	const FLinearColor Dim(0.75f, 0.78f, 0.82f);
+	DrawLine(CX - 8.0f, CY, CX - 2.0f, CY, White, 1.5f);
+	DrawLine(CX + 2.0f, CY, CX + 8.0f, CY, White, 1.5f);
+	DrawLine(CX, CY - 8.0f, CX, CY - 2.0f, White, 1.5f);
+	DrawLine(CX, CY + 2.0f, CX, CY + 8.0f, White, 1.5f);
+
+	const AIWGameMode* Mode = GetWorld() ? Cast<AIWGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
+	const AIWSession* Session = Mode ? Mode->Session.Get() : nullptr;
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	UFont* Small = GEngine ? GEngine->GetSmallFont() : nullptr;
+	if (!Font) { return; }
+
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, 16.0f, 880.0f, Session && Session->bSpawned ? 168.0f : 210.0f);
+	float Y = 24.0f;
+	auto Line = [&](const FString& Text, const FLinearColor& Color, UFont* UseFont) {
+		DrawText(Text, Color, 28.0f, Y, UseFont, 1.0f, false);
+		Y += UseFont == Small ? 16.0f : 20.0f;
+	};
+
+	Line(TEXT("Ideal World  —  Build 1"), White, Font);
+	if (!Session)
+	{
+		Line(TEXT("Waiting for the build session."), Dim, Small);
+		return;
+	}
+	Line(Session->bSpawned ? TEXT("Spawned") : (Session->Tool == 2 ? TEXT("Tool: Delete") : TEXT("Tool: Place")), White, Font);
+	if (!Session->bSpawned)
+	{
+		Line(Session->PartLabel, White, Small);
+		Line(Session->MaterialLabel, Dim, Small);
+		if (!Session->HoverLabel.IsEmpty())
+		{
+			Line(FString::Printf(TEXT("Pointing at: %s"), *Session->HoverLabel), Dim, Small);
+		}
+	}
+	Line(FString::Printf(TEXT("%d parts    %.1f kg"), Session->PartCount, Session->MassKg), White, Small);
+	if (!Session->Status.IsEmpty()) { Line(Session->Status, FLinearColor(0.95f, 0.88f, 0.55f), Small); }
+
+	const float HelpTop = Canvas->SizeY - 78.0f;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, HelpTop, 920.0f, 62.0f);
+	const TCHAR* Help = Session->bSpawned
+		? TEXT("WASD move   Shift run   Space jump   mouse look   wheel zoom   Enter back to build")
+		: TEXT("Click place   right-click delete   1/2 tool   [ ] part   - = material   R/T/Y turn   Ctrl+Z/Y undo   Enter spawn   F5 save   F9 gate   F10 ring");
+	DrawText(Help, Dim, 28.0f, HelpTop + 8.0f, Small, 1.0f, false);
+	DrawText(TEXT("Grid is 0.25 m. Lines are every 1 m. Parts of different materials may touch, not overlap."),
+		Dim, 28.0f, HelpTop + 28.0f, Small, 1.0f, false);
+}
