@@ -73,7 +73,13 @@ public:
 	void FillSaves(TArray<FString>& Out) const;
 	void FillModules(TArray<FString>& Out) const;
 
+	bool FindSeat(const FVector& ChestCm, FVector& CushionCm, FRotator& Heading, int32& Uid) const;
+	bool FollowSeat(int32 Uid, FVector& CushionCm, FRotator& Heading, FVector& VelocityCm) const;
+	bool CameraForSeat(int32 SeatUid, FVector& EyeCm, FRotator& Look, float& Fov) const;
+
 	int32 Tool = 1;
+	/** The seat the player is sitting in, or 0. Key inputs read this. */
+	int32 OccupiedSeat = 0;
 	int32 EditSerial = 0;
 	bool bSavesOpen = false;
 	bool bModulesOpen = false;

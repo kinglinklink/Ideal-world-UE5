@@ -71,7 +71,7 @@ void AIWHUD::DrawHUD()
 	const float HelpTop = Canvas->SizeY - 92.0f;
 	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, HelpTop, 1100.0f, 76.0f);
 	const TCHAR* Help = Session->bSpawned
-		? TEXT("WASD move    Shift run    Space jump    drag right mouse to look    wheel zoom    Enter back to build")
+		? TEXT("E sit in a seat    Space stand or jump    WASD walks until you sit    ladders: walk into them")
 		: TEXT("1 Place  2 Delete  3 Config  4 Transform  5 Paint  6 Scale  7 sub-assemblies  F8 saves");
 	DrawText(Help, Dim, 28.0f, HelpTop + 6.0f, Small, 1.0f, false);
 	DrawText(TEXT("R T Y turn    arrows move a selection    G grab    Ctrl+C/X/V copy    Ctrl+Z undo    Enter spawn"),

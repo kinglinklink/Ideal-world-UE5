@@ -2,6 +2,7 @@
 
 #include "IWGameMode.h"
 #include "IWPlayerController.h"
+#include "IWMachineActor.h"
 #include "IWSession.h"
 #include "IWStart.h"
 
@@ -140,10 +141,135 @@ void AIWPawn::Look(float DeltaSeconds)
 	(void)DeltaSeconds;
 }
 
+void AIWPawn::TrySit()
+{
+	if (!Session || bSeated) { return; }
+	FVector Cushion;
+	FRotator Heading;
+	int32 Uid = 0;
+	const FVector Chest = GetActorLocation();
+	if (!Session->FindSeat(Chest, Cushion, Heading, Uid))
+	{
+		Session->Say(TEXT("No seat within reach. Stand next to one and press E."));
+		return;
+	}
+	bSeated = true;
+	SeatUid = Uid;
+	Session->OccupiedSeat = Uid;
+	LadderNormal = FVector::ZeroVector;
+	Velocity = FVector::ZeroVector;
+	Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetActorLocation(Cushion);
+	Session->Say(TEXT("Seated. Space stands up. Keys on this build work only while you sit here."));
+}
+
+void AIWPawn::StandUp()
+{
+	if (!bSeated) { return; }
+	FVector Cushion = GetActorLocation();
+	FRotator Heading = GetControlRotation();
+	FVector SeatVelocity = FVector::ZeroVector;
+	if (Session) { Session->FollowSeat(SeatUid, Cushion, Heading, SeatVelocity); }
+	const FVector Forward = FRotationMatrix(Heading).GetUnitAxis(EAxis::X);
+	const FVector Feet = Cushion + Forward * 80.0f - FVector(0.0f, 0.0f, 90.0f);
+	bSeated = false;
+	SeatUid = 0;
+	if (Session) { Session->OccupiedSeat = 0; }
+	bCameraView = false;
+	if (Camera)
+	{
+		Camera->SetUsingAbsoluteLocation(false);
+		Camera->SetUsingAbsoluteRotation(false);
+		Camera->SetFieldOfView(75.0f);
+	}
+	Capsule->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	TeleportFeet(Feet, Heading);
+	Velocity = SeatVelocity;
+	if (Session) { Session->Say(TEXT("Standing. WASD walks again.")); }
+}
+
+void AIWPawn::HoldSeat(APlayerController* PC)
+{
+	if (!Session || Session->OccupiedSeat == 0 || !Session->bSpawned)
+	{
+		StandUp();
+		return;
+	}
+	FVector Cushion;
+	FRotator Heading;
+	FVector SeatVelocity;
+	if (!Session->FollowSeat(SeatUid, Cushion, Heading, SeatVelocity))
+	{
+		StandUp();
+		return;
+	}
+	SetActorLocation(Cushion);
+	Velocity = SeatVelocity;
+	if (BodyMesh) { BodyMesh->SetVisibility(false); }
+	FVector Eye;
+	FRotator Look;
+	float Fov = 75.0f;
+	const bool bFirst = Arm && Arm->TargetArmLength < 30.0f;
+	const bool bView = bFirst && Session->CameraForSeat(SeatUid, Eye, Look, Fov);
+	if (bView && Camera)
+	{
+		if (!bCameraView)
+		{
+			bCameraView = true;
+			const FRotator Control = PC->GetControlRotation();
+			ViewYaw0 = Control.Yaw;
+			ViewPitch0 = Control.Pitch;
+		}
+		const FRotator Control = PC->GetControlRotation();
+		Look.Yaw += Control.Yaw - ViewYaw0;
+		Look.Pitch = FMath::Clamp(Look.Pitch + Control.Pitch - ViewPitch0, -85.0f, 85.0f);
+		Camera->SetUsingAbsoluteLocation(true);
+		Camera->SetUsingAbsoluteRotation(true);
+		Camera->SetWorldLocation(Eye);
+		Camera->SetWorldRotation(Look);
+		Camera->SetFieldOfView(Fov);
+	}
+	else if (Camera && bCameraView)
+	{
+		bCameraView = false;
+		Camera->SetUsingAbsoluteLocation(false);
+		Camera->SetUsingAbsoluteRotation(false);
+		Camera->SetFieldOfView(75.0f);
+	}
+}
+
+void AIWPawn::PushBody(const FHitResult& Hit, const FVector& Wish, float Dt)
+{
+	UPrimitiveComponent* Body = Hit.GetComponent();
+	if (!Body || !Body->IsSimulatingPhysics() || Dt <= 0.0f) { return; }
+	if (Hit.Normal.Z > 0.7f) { return; }
+	FVector Into(-Hit.Normal.X, -Hit.Normal.Y, 0.0f);
+	if (!Into.Normalize()) { return; }
+	const FVector BodyVel = Body->GetPhysicsLinearVelocityAtPoint(Hit.ImpactPoint);
+	const float Closing = FVector::DotProduct(Wish - BodyVel, Into);
+	if (Closing <= 0.0f) { return; }
+	constexpr float Mass = 70.0f;
+	constexpr float PushTime = 0.25f;
+	const float BodyMass = FMath::Max(Body->GetMass(), 0.05f);
+	const float ClosingMs = Closing / 100.0f;
+	float Force = Mass * ClosingMs / PushTime;
+	const float Shared = Mass * BodyMass / (Mass + BodyMass);
+	Force = FMath::Min(Force, 0.5f * Shared * ClosingMs / Dt);
+	Force = FMath::Min(Force, 687.0f);
+	Body->AddForceAtLocation(Into * Force * 100.0f, Hit.ImpactPoint, NAME_None);
+}
+
 void AIWPawn::Move(float DeltaSeconds)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) { return; }
+	if (bSeated)
+	{
+		HoldSeat(PC);
+		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) { StandUp(); }
+		return;
+	}
+	if (Session && Session->bSpawned && PC->WasInputKeyJustPressed(EKeys::E)) { TrySit(); }
 	const float Dt = FMath::Clamp(DeltaSeconds, 0.0f, 0.05f);
 	const FRotator Yaw(0.0f, PC->GetControlRotation().Yaw, 0.0f);
 	const FVector Forward = FRotationMatrix(Yaw).GetUnitAxis(EAxis::X);
@@ -189,6 +315,14 @@ void AIWPawn::Move(float DeltaSeconds)
 		Capsule->MoveComponent(Horizontal, GetActorQuat(), true, &SideHit);
 		if (SideHit.bBlockingHit && !SideHit.bStartPenetrating)
 		{
+			if (const AIWMachineActor* Machine = Cast<AIWMachineActor>(SideHit.GetActor()))
+			{
+				if (Machine->IsLadderAt(SideHit.ImpactPoint, SideHit.Normal))
+				{
+					LadderNormal = FVector(SideHit.Normal.X, SideHit.Normal.Y, 0.0f).GetSafeNormal();
+				}
+			}
+			PushBody(SideHit, FVector(Wish.X, Wish.Y, 0.0f), Dt);
 			const FVector Remaining = Horizontal * (1.0f - SideHit.Time);
 			const FVector Before = GetActorLocation();
 			FHitResult UpHit;
@@ -217,6 +351,42 @@ void AIWPawn::Move(float DeltaSeconds)
 
 	bGrounded = ProbeGround();
 	if (bGrounded && Velocity.Z < 0.0f) { Velocity.Z = 0.0f; }
+	if (bGrounded)
+	{
+		FHitResult FloorHit;
+		FCollisionObjectQueryParams Objects;
+		Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(IWWeight), false, this);
+		const FVector Start = GetActorLocation();
+		if (GetWorld()->SweepSingleByObjectType(FloorHit, Start, Start - FVector(0.0f, 0.0f, 12.0f), FQuat::Identity,
+			Objects, FCollisionShape::MakeCapsule(Radius - 1.0f, HalfHeight), Params))
+		{
+			if (UPrimitiveComponent* Floor = FloorHit.GetComponent(); Floor && Floor->IsSimulatingPhysics())
+			{
+				Floor->AddForceAtLocation(FVector(0.0f, 0.0f, -70.0f * 981.0f), FloorHit.ImpactPoint, NAME_None);
+			}
+		}
+	}
+	if (!LadderNormal.IsNearlyZero())
+	{
+		const FVector WishDir = FVector(Wish.X, Wish.Y, 0.0f);
+		const float Into = WishDir.IsNearlyZero() ? 0.0f : -FVector::DotProduct(WishDir.GetSafeNormal(), LadderNormal);
+		if (Into < -0.3f && bGrounded)
+		{
+			LadderNormal = FVector::ZeroVector;
+		}
+		else if (Into < -0.3f && PC->IsInputKeyDown(EKeys::SpaceBar))
+		{
+			Velocity = LadderNormal * 200.0f + FVector(0.0f, 0.0f, 200.0f);
+			LadderNormal = FVector::ZeroVector;
+		}
+		else
+		{
+			const float Rise = (Into > 0.3f || PC->IsInputKeyDown(EKeys::SpaceBar)) ? 200.0f : (Into < -0.3f ? -200.0f : 0.0f);
+			const FVector Across = WishDir - LadderNormal * FVector::DotProduct(WishDir, LadderNormal);
+			Velocity = Across * 0.5f - LadderNormal * 200.0f + FVector(0.0f, 0.0f, Rise);
+		}
+	}
 
 	// Below the island mesh. Back to the apron in front of the hangar.
 	if (GetActorLocation().Z < -8000.0f)
