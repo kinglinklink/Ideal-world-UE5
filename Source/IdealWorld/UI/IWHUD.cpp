@@ -33,7 +33,7 @@ void AIWHUD::DrawHUD()
 		Y += UseFont == Small ? 16.0f : 20.0f;
 	};
 
-	Line(TEXT("Ideal World  —  Build 1"), White, Font);
+	Line(TEXT("Ideal World"), White, Font);
 	if (!Session)
 	{
 		Line(TEXT("Waiting for the build session."), Dim, Small);
@@ -52,12 +52,14 @@ void AIWHUD::DrawHUD()
 	Line(FString::Printf(TEXT("%d parts    %.1f kg"), Session->PartCount, Session->MassKg), White, Small);
 	if (!Session->Status.IsEmpty()) { Line(Session->Status, FLinearColor(0.95f, 0.88f, 0.55f), Small); }
 
-	const float HelpTop = Canvas->SizeY - 78.0f;
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, HelpTop, 920.0f, 62.0f);
+	const float HelpTop = Canvas->SizeY - 92.0f;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, HelpTop, 1100.0f, 76.0f);
 	const TCHAR* Help = Session->bSpawned
-		? TEXT("WASD move   Shift run   Space jump   mouse look   wheel zoom   Enter back to build")
-		: TEXT("Click place   right-click delete   1/2 tool   [ ] part   - = material   R/T/Y turn   Ctrl+Z/Y undo   Enter spawn   F5 save   F9 gate   F10 ring");
-	DrawText(Help, Dim, 28.0f, HelpTop + 8.0f, Small, 1.0f, false);
-	DrawText(TEXT("Grid is 0.25 m. Lines are every 1 m. Parts of different materials may touch, not overlap."),
-		Dim, 28.0f, HelpTop + 28.0f, Small, 1.0f, false);
+		? TEXT("WASD move    Shift run    Space jump    drag right mouse to look    wheel zoom    Enter back to build")
+		: TEXT("Left-click the pad to place    right-click deletes (drag it to look)    middle mouse looks");
+	DrawText(Help, Dim, 28.0f, HelpTop + 6.0f, Small, 1.0f, false);
+	DrawText(TEXT("Bottom bar: part    left list: material    R T Y turn    Ctrl+Z undo    Enter spawn    wheel zoom"),
+		Dim, 28.0f, HelpTop + 26.0f, Small, 1.0f, false);
+	DrawText(TEXT("Green ghost fits. Red ghost does not. Lines on the pad are 1 m; parts snap to 0.25 m."),
+		Dim, 28.0f, HelpTop + 46.0f, Small, 1.0f, false);
 }

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "IWSession.generated.h"
 
+class ULineBatchComponent;
 class UProceduralMeshComponent;
 struct FSessionCore;
 
@@ -29,6 +30,8 @@ public:
 	void SetTool(int32 NewTool);
 	void CyclePart(int32 Delta);
 	void CycleMaterial(int32 Delta);
+	void SelectPartId(const FString& Id);
+	void SelectMaterialId(const FString& Id);
 	void Turn(int32 Axis);
 	void Undo();
 	void Redo();
@@ -62,6 +65,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Ghost;
+
+	UPROPERTY()
+	TObjectPtr<ULineBatchComponent> Marker;
 
 	TMap<int32, TObjectPtr<UProceduralMeshComponent>> PartMeshes;
 

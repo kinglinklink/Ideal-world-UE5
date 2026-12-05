@@ -4,12 +4,43 @@
 #include "GameFramework/PlayerController.h"
 #include "IWPlayerController.generated.h"
 
-/** Captures the mouse for look. Keys are read directly by the pawn. */
+struct FIWControllerUi;
+
+/**
+ * Build mode keeps the cursor on screen and aims with it, the way Godot does.
+ * Holding the right button and dragging looks around; a right click deletes.
+ * The mouse is not captured when Play starts, so the first click reaches the game.
+ */
 UCLASS()
 class IDEALWORLD_API AIWPlayerController : public APlayerController
 {
 	GENERATED_BODY()
 
 public:
+	AIWPlayerController();
+	virtual ~AIWPlayerController();
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void SetupInputComponent() override;
+	virtual void OnPossess(APawn* InPawn) override;
+	virtual void PlayerTick(float DeltaTime, bool bGamePaused) override;
+
+	/** Where the build tool should look this frame. */
+	bool GetAimRay(FVector& Origin, FVector& Direction) const;
+
+private:
+	void ApplyCursorMode();
+	void ShowPalette();
+	bool IsCursorOverUi() const;
+
+	void OnPrimary();
+	void OnSecondaryPressed();
+	void OnSecondaryReleased();
+	void OnLookPressed();
+	void OnLookReleased();
+
+	FIWControllerUi* Ui = nullptr;
+	bool bLooking = false;
+	float LookTravel = 0.0f;
+	bool bCursorApplied = false;
 };
