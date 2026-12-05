@@ -12,11 +12,26 @@ public class IdealWorld : ModuleRules
 		// rename core symbols. Compile every file on its own.
 		bUseUnity = false;
 
-		// The engine-free core (Core/) is plain C++17 and is also compiled on
-		// its own by Tests/run_tests.sh, so it is unit-tested without Unreal.
-		PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "Core"));
-		PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "Game"));
-		PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "UI"));
+		// UE 5.8 does not put the module root on the include path unless a
+		// Public/ folder exists. IdealWorld.h lives in that root, and the
+		// engine-free core lives in Core/, so list both. Private paths are
+		// what this module's own cpp files search; public paths are kept so
+		// the same headers stay visible if another module depends on us.
+		// BuildSettingsVersion.Latest leaves bLegacyPublicIncludePaths false,
+		// which is correct: engine headers are included from their Public
+		// folder ("GameFramework/Actor.h"), not by bare filename.
+		string[] HeaderDirs = new string[]
+		{
+			ModuleDirectory,
+			Path.Combine(ModuleDirectory, "Core"),
+			Path.Combine(ModuleDirectory, "Game"),
+			Path.Combine(ModuleDirectory, "UI"),
+		};
+		foreach (string Dir in HeaderDirs)
+		{
+			PublicIncludePaths.Add(Dir);
+			PrivateIncludePaths.Add(Dir);
+		}
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

@@ -5,6 +5,7 @@
 #include "IWPartMesh.h"
 #include "IWSpawnPlan.h"
 
+#include "PhysicsEngine/BodyInstance.h"
 #include "ProceduralMeshComponent.h"
 
 AIWMachineActor::AIWMachineActor()
@@ -51,13 +52,17 @@ void IWBuildMachine(AIWMachineActor& Actor, const IW::SpawnPlan& Plan, int32 Bod
 	Body->SetMobility(bFixed ? EComponentMobility::Static : EComponentMobility::Movable);
 	if (!bFixed)
 	{
-		Body->BodyInstance.PositionSolverIterationCount = 12;
-		Body->BodyInstance.VelocitySolverIterationCount = 4;
-		Body->BodyInstance.bOverrideMaxDepenetrationVelocity = true;
-		Body->BodyInstance.MaxDepenetrationVelocity = 80.0f;
-		Body->BodyInstance.bUseCCD = true;
-		Body->BodyInstance.LinearDamping = 0.01f;
-		Body->BodyInstance.AngularDamping = 0.01f;
+		// 5.8 keeps the depenetration fields protected. The iteration counts
+		// only apply once the override flag is set, which the setters do.
+		FBodyInstance& Instance = Body->BodyInstance;
+		Instance.SetOverrideIterationCounts(true);
+		Instance.SetPositionSolverIterationCount(12);
+		Instance.SetVelocitySolverIterationCount(4);
+		Instance.SetOverrideMaxDepenetrationVelocity(true);
+		Instance.SetMaxDepenetrationVelocity(80.0f);
+		Instance.SetUseCCD(true);
+		Body->SetLinearDamping(0.01f);
+		Body->SetAngularDamping(0.01f);
 	}
 	IWPartMesh::CommitCollision(Body, Convexes);
 	if (bFixed)

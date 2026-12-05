@@ -4,6 +4,7 @@
 #include "IWUnits.h"
 
 #include "Components/DirectionalLightComponent.h"
+#include "Engine/World.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LineBatchComponent.h"
 #include "Components/SkyAtmosphereComponent.h"

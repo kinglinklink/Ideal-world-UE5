@@ -43,7 +43,11 @@ namespace IW
 
 				const Vec3 SizeM = Units::ToMetres(Part.Size);
 				const Vec3 Center = Part.Pos.ToVec() * Units::Unit;
-				const MeshData& Mesh = Geometry::UnitMesh(Part.Type);
+				// A named options object, so the returned cache reference is not
+				// tied to the default-argument temporary (a dangling-reference
+				// error under newer warning settings).
+				const MeshOptions Options;
+				const MeshData& Mesh = Geometry::UnitMesh(Part.Type, Options);
 				for (const Tri& Triangle : Mesh.Tris)
 				{
 					const Vec3 A = Center + Part.Rot * Triangle.A.Mul(SizeM);
