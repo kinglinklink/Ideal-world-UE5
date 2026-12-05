@@ -238,7 +238,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 | **2 (this branch)** | Catalogue matches Godot: 94 parts and 32 materials. The nine new parts and two materials can be placed and spawned. Climbing, the camera view, controller signals, reload gates and seekers do their jobs in later builds. The HUD reads `Ideal World UE5 - Build N`. Bump `IWBuild::Number` when cutting the next one. |
 | **3 (this branch)** | Paint, config (size, settings, links), transform, copy and paste, grab, scale, sub-assemblies, and a save list. Keys 1–7 and F8. |
 | **4 (this branch)** | Sit with E, stand with Space, look through a camera linked to the seat, climb a ladder, and push a body with a force. Keys do not drive a machine until you are seated. |
-| **5** | Machines do their jobs: motors, servos, hinges with limits, pistons, wheels, gears with the slip correction, springs, clutches, brakes. A gearbox on the pad spins at the ratio you asked for. |
+| **5 (this branch)** | Motors, servos, pistons, wheels, gears (slip correction), springs, clutches and brakes. Key inputs work only while seated. F11 loads `saves/example-car.json`: four driven wheels and two steering servos. |
 | **6** | Aero panels, body drag, propellers, lift gas, centre of mass and centre of lift. A wing and a thruster leave the ground and can stall. |
 | **7** | Logic runs on the 240 Hz step, one tick of delay, same as Godot: inputs, gates, PID, PWM, sensors, instruments. Seated keys. A PID holds a wing level. |
 | **8** | Fluids and engines: tanks, pumps, the jet stack, rockets, fuel. Throttle a jet. |

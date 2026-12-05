@@ -464,4 +464,5 @@ void AIWPawn::Tick(float DeltaSeconds)
 	if (PC->WasInputKeyJustPressed(EKeys::F5)) { Session->QuickSave(); }
 	if (PC->WasInputKeyJustPressed(EKeys::F9)) { Session->LoadNamed(TEXT("example-gate.json")); }
 	if (PC->WasInputKeyJustPressed(EKeys::F10)) { Session->LoadNamed(TEXT("ring-test.json")); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::F11)) { Session->LoadNamed(TEXT("example-car.json")); }
 }

@@ -23,6 +23,7 @@ public:
 	AIWSession();
 	virtual ~AIWSession();
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	void Aim(const FVector& CameraCm, const FVector& Direction);
 	void SetPointer(bool bDown, bool bShift, bool bAlt);
@@ -106,6 +107,7 @@ private:
 	void FrameBuild();
 	int32 SpawnBodies();
 
+	struct FIWDrive* Drive = nullptr;
 	FSessionCore* Core = nullptr;
 	int32 PartIndex = 0;
 	int32 MaterialIndex = 0;

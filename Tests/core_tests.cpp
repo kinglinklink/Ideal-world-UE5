@@ -144,6 +144,29 @@ static void TestSaves(const std::string& SavesDir)
 	// Removing the source drops the link.
 	Linked.RemovePart(Input);
 	EXPECT(Linked.Get(Motor).Links.empty(), "link pruned");
+
+	BuildModel Car;
+	Result = SaveFormat::LoadBuild(Car, ReadFile(SavesDir + "/example-car.json"), "example-car");
+	EXPECT(Result.Error.empty() && Result.Skipped == 0, "car load %s skipped %d", Result.Error.c_str(), Result.Skipped);
+	int Motors = 0;
+	int Servos = 0;
+	int Seats = 0;
+	for (const auto& Pair : Car.All())
+	{
+		if (Pair.second.Type == "motor") { ++Motors; }
+		if (Pair.second.Type == "servo") { ++Servos; }
+		if (Pair.second.Type == "seat") { ++Seats; }
+	}
+	EXPECT(Motors == 4 && Servos == 2 && Seats == 1, "car parts motors %d servos %d seats %d", Motors, Servos, Seats);
+	const SpawnPlan Plan = SpawnPlan::Make(Car);
+	int Driven = 0;
+	int Steered = 0;
+	for (const JointPlan& Joint : Plan.Joints)
+	{
+		if (Joint.Role == "motor" && Joint.BodyA != Joint.BodyB) { ++Driven; }
+		if (Joint.Role == "servo" && Joint.BodyA != Joint.BodyB) { ++Steered; }
+	}
+	EXPECT(Driven == 4 && Steered == 2, "car joints motors %d servos %d locked %d", Driven, Steered, Plan.Locked);
 }
 
 static void TestRules()

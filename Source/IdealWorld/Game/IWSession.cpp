@@ -1,9 +1,11 @@
 #include "IWSession.h"
 
 #include "IWSessionPrivate.h"
+#include "IWDrive.h"
 #include "IdealWorld.h"
 #include "IWConv.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
 #include "IWMachineActor.h"
 #include "IWMachineBuild.h"
 #include "IWMaterials.h"
@@ -40,7 +42,8 @@ namespace
 AIWSession::AIWSession()
 	: Core(new FSessionCore())
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 	Ghost = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Ghost"));
@@ -56,8 +59,17 @@ AIWSession::AIWSession()
 
 AIWSession::~AIWSession()
 {
+	IWDriveStop(Drive);
 	delete Core;
 	Core = nullptr;
+}
+
+void AIWSession::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bSpawned || !Drive) { return; }
+	APlayerController* Player = UGameplayStatics::GetPlayerController(this, 0);
+	IWDriveTick(Drive, DeltaSeconds, OccupiedSeat, Player);
 }
 
 void AIWSession::BeginPlay()
@@ -401,6 +413,8 @@ int32 AIWSession::SpawnBodies()
 	{
 		CreateJoint(Plan, Index, Machines);
 	}
+	IWDriveStop(Drive);
+	Drive = IWDriveStart(Plan, Machines);
 	BodyCount = 0;
 	for (const AActor* Actor : Machines) { if (Actor) { ++BodyCount; } }
 	return (int32)Plan.Joints.size();
@@ -418,6 +432,7 @@ void AIWSession::ToggleSpawn()
 		BodyCount = 0;
 		bSpawned = false;
 		OccupiedSeat = 0;
+		IWDriveStop(Drive);
 		SyncVisuals();
 		Say(TEXT("Back to build. The parts are where you left them."));
 		return;
@@ -440,7 +455,7 @@ void AIWSession::ToggleSpawn()
 		BodyCount, BodyCount == 1 ? TEXT("body") : TEXT("bodies"), MassKg));
 	if (Joints > 0)
 	{
-		Status += FString::Printf(TEXT(" %d joint%s can hinge, slide or flop; nothing drives them yet."),
+		Status += FString::Printf(TEXT(" %d joint%s. Motors, servos and pistons run. Sit in a seat for the keys."),
 			Joints, Joints == 1 ? TEXT("") : TEXT("s"));
 	}
 }
