@@ -1,7 +1,9 @@
 #include "IWPawn.h"
 
 #include "IWGameMode.h"
+#include "IWPlayerController.h"
 #include "IWSession.h"
+#include "IWStart.h"
 
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
@@ -24,6 +26,7 @@ AIWPawn::AIWPawn()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PrePhysics;
 	bUseControllerRotationYaw = false;
+	bFindCameraComponentWhenViewTarget = true;
 
 	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
 	Capsule->InitCapsuleSize(Radius, HalfHeight);
@@ -38,7 +41,8 @@ AIWPawn::AIWPawn()
 
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
 	Arm->SetupAttachment(Capsule);
-	Arm->SetRelativeLocation(FVector(0.0f, 0.0f, 60.0f));
+	// Eye at 1.6 m, matching the Godot player. First person until you scroll.
+	Arm->SetRelativeLocation(FVector(0.0f, 0.0f, 70.0f));
 	Arm->TargetArmLength = 0.0f;
 	Arm->bUsePawnControlRotation = true;
 	Arm->bDoCollisionTest = true;
@@ -48,7 +52,7 @@ AIWPawn::AIWPawn()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(Arm, USpringArmComponent::SocketName);
 	Camera->bUsePawnControlRotation = false;
-	Camera->SetFieldOfView(90.0f);
+	Camera->SetFieldOfView(75.0f);
 
 	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	BodyMesh->SetupAttachment(Capsule);
@@ -73,7 +77,7 @@ void AIWPawn::BeginPlay()
 	FindSession();
 	if (AController* Owned = GetController())
 	{
-		Owned->SetControlRotation(FRotator(-12.0f, 40.0f, 0.0f));
+		Owned->SetControlRotation(IWStart::Look());
 	}
 }
 
@@ -111,13 +115,9 @@ void AIWPawn::Look(float DeltaSeconds)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) { return; }
-	float DX = 0.0f, DY = 0.0f;
-	PC->GetInputMouseDelta(DX, DY);
-	FRotator Rot = PC->GetControlRotation();
-	Rot.Yaw += DX * 0.07f;
-	Rot.Pitch = FMath::Clamp(Rot.Pitch - DY * 0.07f, -85.0f, 85.0f);
-	Rot.Roll = 0.0f;
-	PC->SetControlRotation(Rot);
+	// Looking is the controller's job, and only while a mouse button is held.
+	// Turning from every mouse tick locked the cursor and ate the click.
+	const FRotator Rot = PC->GetControlRotation();
 	if (BodyMesh)
 	{
 		BodyMesh->SetWorldRotation(FRotator(0.0f, Rot.Yaw, 0.0f));
@@ -212,9 +212,10 @@ void AIWPawn::Move(float DeltaSeconds)
 	bGrounded = ProbeGround();
 	if (bGrounded && Velocity.Z < 0.0f) { Velocity.Z = 0.0f; }
 
-	if (GetActorLocation().Z < -2000.0f)
+	// Below the island mesh. Back to the apron in front of the hangar.
+	if (GetActorLocation().Z < -8000.0f)
 	{
-		TeleportFeet(FVector(800.0f, 800.0f, 0.0f), FRotator(-12.0f, 40.0f, 0.0f));
+		TeleportFeet(IWStart::FeetCm(), IWStart::Look());
 	}
 }
 
@@ -226,12 +227,15 @@ void AIWPawn::Tick(float DeltaSeconds)
 	Look(DeltaSeconds);
 	Move(DeltaSeconds);
 	FindSession();
-	if (!Session || !Camera) { return; }
-	Session->Aim(Camera->GetComponentLocation(), Camera->GetForwardVector());
+	if (!Session) { return; }
+	if (const AIWPlayerController* Owned = Cast<AIWPlayerController>(PC))
+	{
+		FVector Origin;
+		FVector Direction;
+		if (Owned->GetAimRay(Origin, Direction)) { Session->Aim(Origin, Direction); }
+	}
 
 	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
-	if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) { Session->PrimaryUse(); }
-	if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) { Session->DeleteHover(); }
 	if (PC->WasInputKeyJustPressed(EKeys::One)) { Session->SetTool(1); }
 	if (PC->WasInputKeyJustPressed(EKeys::Two)) { Session->SetTool(2); }
 	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::R)) { Session->Turn(0); }

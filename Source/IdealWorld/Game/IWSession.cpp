@@ -17,6 +17,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Components/LineBatchComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 #include "ProceduralMeshComponent.h"
 
@@ -54,6 +55,8 @@ AIWSession::AIWSession()
 	Ghost->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Ghost->SetCastShadow(false);
 	Ghost->SetVisibility(false);
+	Marker = CreateDefaultSubobject<ULineBatchComponent>(TEXT("AimLines"));
+	Marker->SetupAttachment(Root);
 	Core->Model.OnChanged = [this]() { SyncVisuals(); };
 	RefreshLabels();
 }
@@ -69,7 +72,7 @@ void AIWSession::BeginPlay()
 	Super::BeginPlay();
 	RefreshLabels();
 	SyncVisuals();
-	Say(TEXT("Build mode. Point at the pad and click to place a block."));
+	Say(TEXT("The grey pad is in front of you. Click it to place a block."));
 }
 
 void AIWSession::RefreshLabels()
@@ -115,21 +118,67 @@ void AIWSession::ClearVisuals()
 	if (Ghost) { Ghost->SetVisibility(false); }
 }
 
+namespace
+{
+	void DrawEdge(ULineBatchComponent* Lines, const IW::Vec3& A, const IW::Vec3& B, const FLinearColor& Color)
+	{
+		if (Lines)
+		{
+			Lines->DrawLine(IWConv::ToUE(A), IWConv::ToUE(B), Color, SDPG_World, 2.0f, 0.0f);
+		}
+	}
+
+	void DrawBounds(ULineBatchComponent* Lines, const IW::Box& Bounds, const FLinearColor& Color)
+	{
+		const IW::Vec3 P = Bounds.Position;
+		const IW::Vec3 S = Bounds.Size;
+		const IW::Vec3 C000 = P;
+		const IW::Vec3 C100 = P + IW::Vec3(S.X, 0, 0);
+		const IW::Vec3 C010 = P + IW::Vec3(0, S.Y, 0);
+		const IW::Vec3 C001 = P + IW::Vec3(0, 0, S.Z);
+		const IW::Vec3 C110 = P + IW::Vec3(S.X, S.Y, 0);
+		const IW::Vec3 C101 = P + IW::Vec3(S.X, 0, S.Z);
+		const IW::Vec3 C011 = P + IW::Vec3(0, S.Y, S.Z);
+		const IW::Vec3 C111 = P + S;
+		DrawEdge(Lines, C000, C100, Color);
+		DrawEdge(Lines, C100, C110, Color);
+		DrawEdge(Lines, C110, C010, Color);
+		DrawEdge(Lines, C010, C000, Color);
+		DrawEdge(Lines, C001, C101, Color);
+		DrawEdge(Lines, C101, C111, Color);
+		DrawEdge(Lines, C111, C011, Color);
+		DrawEdge(Lines, C011, C001, Color);
+		DrawEdge(Lines, C000, C001, Color);
+		DrawEdge(Lines, C100, C101, Color);
+		DrawEdge(Lines, C010, C011, Color);
+		DrawEdge(Lines, C110, C111, Color);
+	}
+}
+
 void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 {
 	bHaveAim = false;
 	HoverLabel.Reset();
+	if (Marker) { Marker->Flush(); }
 	if (bSpawned || !Ghost)
 	{
 		if (Ghost) { Ghost->SetVisibility(false); }
 		return;
 	}
 	const IW::Vec3 Origin = IWConv::FromUE(CameraCm);
-	const IW::Vec3 Dir = IWConv::FromUEDir(Direction);
+	const IW::Vec3 Dir = IWConv::FromUEDir(Direction).Normalized();
 	Core->LastAim = IW::Placement::Aim(Core->Model, Origin, Dir, 400.0);
 	if (!Core->LastAim.bHasTarget)
 	{
 		Ghost->SetVisibility(false);
+		if (std::fabs(Dir.Y) > 1e-6)
+		{
+			const double T = -Origin.Y / Dir.Y;
+			if (T > 0.05 && T < 80.0)
+			{
+				HoverLabel = TEXT("Outside the build grid. The grey pad ahead is where parts go.");
+			}
+		}
 		return;
 	}
 	bHaveAim = true;
@@ -165,8 +214,10 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 		const IW::Color Tint = bFits ? IW::Color(0.25f, 0.85f, 0.35f) : IW::Color(0.90f, 0.22f, 0.16f);
 		IWPartMesh::MakeGhost(Ghost, Draft, Tint);
 	}
-	Ghost->SetRelativeLocation(IWConv::ToUE(Core->LastAim.Normal * 0.004));
+	Ghost->SetRelativeLocation(IWConv::ToUE(Core->LastAim.Normal * 0.02));
 	Ghost->SetVisibility(true);
+	const IW::Color Mark = bFits ? IW::Color(0.25f, 0.9f, 0.35f) : IW::Color(0.95f, 0.25f, 0.18f);
+	DrawBounds(Marker, IW::Records::BoundsOf(Draft), IWConv::ToLinear(Mark));
 }
 
 void AIWSession::PrimaryUse()
@@ -179,7 +230,7 @@ void AIWSession::PrimaryUse()
 	}
 	if (!bHaveAim)
 	{
-		Say(TEXT("Point at the pad or a part."));
+		Say(HoverLabel.IsEmpty() ? TEXT("Point at the grey build pad.") : HoverLabel);
 		return;
 	}
 	const IW::PartType& Type = IW::Parts::All()[(size_t)PartIndex];
@@ -224,6 +275,42 @@ void AIWSession::CyclePart(int32 Delta)
 	Core->PlaceRotation = IW::Basis();
 	RefreshLabels();
 	GhostKey.Reset();
+}
+
+void AIWSession::SelectPartId(const FString& Id)
+{
+	const std::string Key = TCHAR_TO_UTF8(*Id);
+	const auto& List = IW::Parts::All();
+	for (int32 Index = 0; Index < (int32)List.size(); ++Index)
+	{
+		if (List[(size_t)Index].Id == Key)
+		{
+			PartIndex = Index;
+			break;
+		}
+	}
+	Core->PlaceRotation = IW::Basis();
+	Tool = 1;
+	RefreshLabels();
+	GhostKey.Reset();
+	Say(FString::Printf(TEXT("Part: %s"), *PartLabel));
+}
+
+void AIWSession::SelectMaterialId(const FString& Id)
+{
+	const std::string Key = TCHAR_TO_UTF8(*Id);
+	const auto& List = IW::Materials::All();
+	for (int32 Index = 0; Index < (int32)List.size(); ++Index)
+	{
+		if (List[(size_t)Index].Id == Key)
+		{
+			MaterialIndex = Index;
+			break;
+		}
+	}
+	RefreshLabels();
+	GhostKey.Reset();
+	Say(FString::Printf(TEXT("Material: %s"), *MaterialLabel));
 }
 
 void AIWSession::CycleMaterial(int32 Delta)

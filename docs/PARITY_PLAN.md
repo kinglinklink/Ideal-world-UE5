@@ -225,7 +225,7 @@ Also in "planes" later: traffic light planes, blimps and the airship, the carrie
 
 | System | Godot, short | Port |
 | --- | --- | --- |
-| Terrain, 2 m detail, tile collision, 12 km wall, ~29×50 km | yes | Missing. Build 1 is a flat 400 m ground. |
+| Terrain, 2 m detail, tile collision, 12 km wall, ~29×50 km | yes | **Partial.** A local patch of `terrain_detail.png` around the pad (about 1 km, 8 m steps), the lake plane, and a plain hangar. Not the streaming world, the wall, or 2 m collision tiles. |
 | Lake at ~881 m, waves, foam | yes | Missing. The pad is the old shoreline height, but there is no water. |
 | Roads, 25 runways, taxiway, towns, landmarks, hangar | yes | Missing |
 | Forest, 15 species, seasons | yes | Missing |
@@ -246,7 +246,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 
 | Build | What you test when it is done |
 | --- | --- |
-| **1 (this branch)** | Walk the pad. Place and delete parts. Undo. Spawn. The build becomes rigid bodies with the right mass, welded where they touch, and falls onto the ground. Load the oak gate. |
+| **1 (done, then fixed)** | You start on the Wild Horse Island apron, hangar behind you, build pad in front. Cursor stays visible. Left-click places, right-click deletes, the ghost shows valid and invalid. Enter spawns rigid bodies. |
 | **2** | Catalogue matches Godot: the 9 parts and 2 materials, geometry, ports, settings. Tests updated off the old 85 / 30 counts. Place a ladder and a curved wedge and see them. |
 | **3** | The rest of build mode: paint, config (size and settings and links), transform, copy and paste, grab, scale, sub-assemblies, a save list that can open any file in `saves/`. |
 | **4** | Sit in a seat, stand, camera part, ladder climb, and push a body with a force instead of the physics engine. Third person already zooms. |
@@ -258,7 +258,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 | **10** | Water. A flat lake at the real elevation first, buoyancy and sealed air, then waves. A hull floats. |
 | **11** | Health, crash damage, blasts, guns and cannons, the stress model. A block breaks. |
 | **12** | Reload gates, seekers, arming time, the lock box. A missile leaves a rail. |
-| **13** | The map. Read `Content/MapData`, terrain collision near the player, the origin shift, the hangar, the runway, To runway. |
+| **13** | The rest of the map. The opening already reads `terrain_detail.png` for the island around the pad. Still to do: streaming tiles, the origin shift, the real hangar interior, the runway, To runway. |
 | **14** | Roads, towns, landmarks, forest, the taxiway. |
 | **15** | Day, weather, seasons, ice. |
 | **16** | Traffic planes, boats, blimps, birds. |
@@ -269,18 +269,17 @@ Each build is one testing session. Do them in order. A build does not start unti
 
 Builds 9 and 20 are the ones that prove the port. Builds 2–8 are what make Build 9 possible. The world and the meta game come after a plane can fly, because that is the core loop.
 
-## Build 1 — this branch
+## Build 1 — opening and building
+
+The first playable slice. A follow-up fixed the build tool after it compiled: the mouse is no longer captured on Play, you start where Godot starts, and the ghost is drawn even if a face would have been culled.
 
 ### What you can do
 
-- Walk, run, jump and look. Scroll the wheel to pull the camera out to 80 m. The blue capsule is you; it hides in first person.
-- The grey square is the 64×64 m pad. The green around it is ground. White lines are every 1 m, brighter every 4 m. Snapping is still 0.25 m. The pad is 32 m tall, same as Godot.
-- **Place** (tool 1, the default): the ghost is green when the part fits and red when it does not. Click to place. Different materials may touch and may not overlap. Two identical parts in the same spot are refused.
-- **Delete** (tool 2, or right click): the part under the crosshair.
-- **R / T / Y** turn the part you are about to place, 90° about the grid's X, Y and Z.
-- **[ ]** change part, across all 85 types. **-** and **=** change material.
-- **Ctrl+Z / Ctrl+Y** undo and redo.
-- **Enter** spawns. Touching parts of any materials become one body. A separate cluster becomes another body. Mass and centre of mass come from the plan. The body is created 2 cm up and drops. **Enter** again restores the build exactly, because spawning does not edit it.
+- You stand on the apron on Wild Horse Island, hangar behind you, the 64×64 m pad in front. The island mesh is the real height map for about a kilometre around the pad. The lake is the flat plane 20.4 m below the pad.
+- The cursor stays on screen. Move it over the pad. A green ghost means the part fits; a red ghost means it does not. A wire box is drawn as well, so the spot is visible even if the shaded mesh is hard to see. Left-click places. A click off the pad says so, instead of doing nothing.
+- Right-click deletes the part under the cursor. Drag the right button, or hold the middle button, to look around. The wheel zooms out to 80 m.
+- The bar along the bottom picks a common part. The list on the left picks a material. **[ ]** and **- =** still walk the full lists. **R / T / Y** turn the part 90° about X, Y and Z. **Ctrl+Z / Ctrl+Y** undo and redo.
+- **Enter** spawns. Touching parts become one body. Mass and centre of mass come from the plan. The body is created 2 cm up and drops. **Enter** again restores the build.
 - A hinge, piston, wheel, ball joint or the other machine parts spawn as two (or three) bodies with a constraint. Nothing powers it, so a hinge can flop and a piston can sag. That is expected.
 - An anchor, or any frictionless part, fixes its body.
 - **F5** writes `Saved/Builds/quicksave.json` in the project's `Saved` folder (gitignored). **F9** loads `saves/example-gate.json` (an oak gate, brick wedges, a gold sphere) and moves you to look at it. **F10** loads `saves/ring-test.json`.
@@ -288,7 +287,7 @@ Builds 9 and 20 are the ones that prove the port. Builds 2–8 are what make Bui
 
 ### What you cannot do yet
 
-Paint, resize, link signals, copy, fly, drive, sit, swim, shoot, or leave the flat ground. Logic parts spawn with no mass. The five planes are not in this repo. Chaos will not match Jolt on a tall stack; if a stack jitters or a joint bends the wrong way, that is the note to send back.
+Paint, resize, link signals, copy, fly, drive, sit, or swim. The island around the pad is there; the rest of the lake, roads and towns are not. Logic parts spawn with no mass. The five planes are not in this repo. Chaos will not match Jolt on a tall stack; if a stack jitters or a joint bends the wrong way, that is the note to send back.
 
 ### How to build on Windows
 
@@ -296,19 +295,18 @@ Unreal Engine **5.8.4**, Visual Studio 2022 with the "Desktop development with C
 
 1. Install UE 5.8 from the Epic Launcher if it is not installed. Confirm the launcher shows 5.8.4.
 2. In GitHub Desktop, **File → Clone repository** if you do not already have `kinglinklink/Ideal-world-UE5`. Fetch origin.
-3. **Current branch →** `cursor/build-1-pad-spawn-dc9f`. (If it is not listed, Fetch origin, then look under the remote branches.)
+3. Check out the branch named in the latest pull request (the opening-and-building fix), not an older Build 1 branch.
 4. In Explorer, double-click `IdealWorld.uproject`.
 5. If Windows asks which program, choose the 5.8 editor. If a dialog says the engine association is 5.8 and offers to rebuild modules, accept it.
 6. The editor will compile `IdealWorldEditor` (Development Editor, Win64) the first time. That is the build. You can also do it from Visual Studio: right-click the `.uproject` → **Generate Visual Studio project files**, open `IdealWorld.sln`, set **Development Editor** and **Win64**, build the `IdealWorldEditor` target, then open the project from the editor.
-7. You should see an empty level called Entry. That is intentional. There is no map asset. Press **Play** (Alt+P). The pad, the sun and the HUD are created in code when the game starts.
-8. Click the game viewport once if the mouse is not captured. **Shift+F1** releases the mouse back to the editor. Stop with **Esc** or the Stop button, depending on your Play settings. Esc is not bound by the game.
+7. You should see an empty level called Entry. That is intentional. There is no map asset. Press **Play** (Alt+P). The island, the pad and the HUD are created in code. The cursor stays visible. You do not need Shift+F1. Stop with the Stop button. Shift+F1 still toggles whether the editor or the game owns the mouse, if you need the editor.
 
 If the editor offers to enable a plugin listed in the `.uproject` (`ProceduralMeshComponent` is required; Python and Editor Scripting are leftover from the scaffold and harmless), enable it and let the editor restart.
 
 ### What to test
 
-1. You spawn standing on the pad, looking across it. WASD, Shift, Space, mouse, and the scroll wheel all respond. You do not fall through the ground.
-2. Place a plastic block on the pad. Place a second on top of it. Place a third beside it. The stack and the side piece sit on the 0.25 m grid.
+1. You spawn on the apron, hangar behind you, grey pad in front, island and lake around it. A ghost is already on the pad under the cursor or the centre of the view. WASD, Shift, Space, and the wheel respond.
+2. Left-click the pad. A block appears on the ghost. Place a second on top of the first, and a third beside it. They sit on the 0.25 m grid.
 3. Try to place a wood block inside the plastic one. The ghost goes red and the HUD says materials must be homogeneous to overlap.
 4. Press R, then place a wedge. It should be turned, not a cube.
 5. Right-click a part to delete it. Ctrl+Z puts it back. Ctrl+Y removes it again.

@@ -62,6 +62,24 @@ namespace IWPartMesh
 		Indices.Add(At);
 		Indices.Add(At + 1);
 		Indices.Add(At + 2);
+		// The reversed triangle too. A wrong winding then still draws the part,
+		// instead of culling every face and looking like the click did nothing.
+		const int32 Back = Verts.Num();
+		Verts.Add(A);
+		Verts.Add(B);
+		Verts.Add(C);
+		Normals.Add(-Out);
+		Normals.Add(-Out);
+		Normals.Add(-Out);
+		UV.Add(FVector2D(0, 0));
+		UV.Add(FVector2D(0, 1));
+		UV.Add(FVector2D(1, 0));
+		Colors.Add(Color);
+		Colors.Add(Color);
+		Colors.Add(Color);
+		Indices.Add(Back);
+		Indices.Add(Back + 1);
+		Indices.Add(Back + 2);
 	}
 
 	static FVector ToLocal(const IW::Vec3& GridMetres, const IW::Vec3& Origin)
