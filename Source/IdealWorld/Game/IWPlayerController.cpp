@@ -2,6 +2,7 @@
 
 #include "IWGameMode.h"
 #include "IWPalette.h"
+#include "IWPanels.h"
 #include "IWPawn.h"
 #include "IWSession.h"
 
@@ -14,6 +15,7 @@
 struct FIWControllerUi
 {
 	TSharedPtr<SWidget> Palette;
+	TSharedPtr<SWidget> Panels;
 };
 
 AIWPlayerController::AIWPlayerController()
@@ -79,8 +81,10 @@ void AIWPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
 		{
 			Viewport->RemoveViewportWidgetContent(Ui->Palette.ToSharedRef());
+			if (Ui->Panels.IsValid()) { Viewport->RemoveViewportWidgetContent(Ui->Panels.ToSharedRef()); }
 		}
 		Ui->Palette.Reset();
+		Ui->Panels.Reset();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -98,6 +102,7 @@ void AIWPlayerController::SetupInputComponent()
 	// Bound here, not polled with WasInputKeyJustPressed. A captured mouse in
 	// PIE never delivered that poll, so left click did not place.
 	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AIWPlayerController::OnPrimary);
+	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AIWPlayerController::OnPrimaryReleased);
 	InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AIWPlayerController::OnSecondaryPressed);
 	InputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &AIWPlayerController::OnSecondaryReleased);
 	InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &AIWPlayerController::OnLookPressed);
@@ -113,7 +118,22 @@ static AIWSession* FindSession(const UWorld* World)
 void AIWPlayerController::OnPrimary()
 {
 	if (bLooking || IsCursorOverUi()) { return; }
-	if (AIWSession* Session = FindSession(GetWorld())) { Session->PrimaryUse(); }
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+		const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+		Session->SetPointer(true, bShift, bAlt);
+		Session->PrimaryUse();
+	}
+}
+
+void AIWPlayerController::OnPrimaryReleased()
+{
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		Session->SetPointer(false, false, false);
+		Session->PrimaryRelease();
+	}
 }
 
 void AIWPlayerController::OnSecondaryPressed()
@@ -151,6 +171,13 @@ void AIWPlayerController::PlayerTick(float DeltaTime, bool bGamePaused)
 {
 	Super::PlayerTick(DeltaTime, bGamePaused);
 	if (!bCursorApplied) { ApplyCursorMode(); }
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+		const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+		const bool bDown = IsInputKeyDown(EKeys::LeftMouseButton) && !bLooking && !IsCursorOverUi();
+		Session->SetPointer(bDown, bShift, bAlt);
+	}
 	if (bLooking && !IsInputKeyDown(EKeys::RightMouseButton) && !IsInputKeyDown(EKeys::MiddleMouseButton))
 	{
 		bLooking = false;
@@ -195,7 +222,7 @@ bool AIWPlayerController::IsCursorOverUi() const
 	if (!User.IsValid()) { return false; }
 	for (TSharedPtr<SWidget> Widget = User->GetHoveredWidget(); Widget.IsValid(); Widget = Widget->GetParentWidget())
 	{
-		if (Widget == Ui->Palette) { return true; }
+		if (Widget == Ui->Palette || Widget == Ui->Panels) { return true; }
 	}
 	return false;
 }
@@ -206,8 +233,10 @@ void AIWPlayerController::ShowPalette()
 	AIWSession* Session = FindSession(GetWorld());
 	if (!Session) { return; }
 	Ui->Palette = SNew(SIWPalette, Session);
+	Ui->Panels = SNew(SIWPanels, Session);
 	if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
 	{
 		Viewport->AddViewportWidgetContent(Ui->Palette.ToSharedRef(), 20);
+		Viewport->AddViewportWidgetContent(Ui->Panels.ToSharedRef(), 30);
 	}
 }

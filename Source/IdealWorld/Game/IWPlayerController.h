@@ -34,6 +34,7 @@ private:
 	bool IsCursorOverUi() const;
 
 	void OnPrimary();
+	void OnPrimaryReleased();
 	void OnSecondaryPressed();
 	void OnSecondaryReleased();
 	void OnLookPressed();

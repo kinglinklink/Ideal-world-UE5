@@ -5,6 +5,8 @@
 #include "IWSession.h"
 #include "IWStart.h"
 
+#include "Framework/Application/SlateApplication.h"
+
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
@@ -239,9 +241,46 @@ void AIWPawn::Tick(float DeltaSeconds)
 		if (Owned->GetAimRay(Origin, Direction)) { Session->Aim(Origin, Direction); }
 	}
 
+	bool bTyping = false;
+	if (FSlateApplication::IsInitialized())
+	{
+		const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+		bTyping = Focused.IsValid() && Focused->GetTypeAsString().Contains(TEXT("Editable"));
+	}
 	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
-	if (PC->WasInputKeyJustPressed(EKeys::One)) { Session->SetTool(1); }
-	if (PC->WasInputKeyJustPressed(EKeys::Two)) { Session->SetTool(2); }
+	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::One)) { Session->SetTool(1); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Two)) { Session->SetTool(2); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Three)) { Session->SetTool(3); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Four)) { Session->SetTool(4); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Five)) { Session->SetTool(5); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Six)) { Session->SetTool(6); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Seven)) { Session->ToggleModules(); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::F8)) { Session->ToggleSaves(); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::G)) { Session->Grab(); }
+	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Escape)) { Session->CancelGrab(); }
+	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::C)) { Session->CopySelection(); }
+	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::X)) { Session->CutSelection(); }
+	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::V)) { Session->Paste(bShift); }
+	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::A)) { Session->SelectAll(); }
+	if (!bTyping && bShift && !bCtrl && PC->WasInputKeyJustPressed(EKeys::C)) { Session->CopyConfig(); }
+	if (!bTyping && bShift && !bCtrl && PC->WasInputKeyJustPressed(EKeys::V)) { Session->PasteConfig(); }
+	if (!bTyping && !bCtrl && Session->Tool == 4 && (PC->WasInputKeyJustPressed(EKeys::Delete) || PC->WasInputKeyJustPressed(EKeys::BackSpace)))
+	{
+		Session->DeleteSelection();
+	}
+	if (!bTyping && Session->Tool == 4)
+	{
+		const FRotator Yaw(0.0f, PC->GetControlRotation().Yaw, 0.0f);
+		const FVector Forward = FRotationMatrix(Yaw).GetUnitAxis(EAxis::X);
+		const FVector Right = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+		if (PC->WasInputKeyJustPressed(EKeys::Up)) { Session->Nudge(Forward, Right, 0); }
+		if (PC->WasInputKeyJustPressed(EKeys::Down)) { Session->Nudge(Forward, Right, 1); }
+		if (PC->WasInputKeyJustPressed(EKeys::Right)) { Session->Nudge(Forward, Right, 2); }
+		if (PC->WasInputKeyJustPressed(EKeys::Left)) { Session->Nudge(Forward, Right, 3); }
+		if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { Session->Nudge(Forward, Right, 4); }
+		if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { Session->Nudge(Forward, Right, 5); }
+	}
 	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::R)) { Session->Turn(0); }
 	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::T)) { Session->Turn(1); }
 	if (!bCtrl && PC->WasInputKeyJustPressed(EKeys::Y)) { Session->Turn(2); }

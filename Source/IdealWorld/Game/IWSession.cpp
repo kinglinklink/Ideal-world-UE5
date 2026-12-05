@@ -1,5 +1,6 @@
 #include "IWSession.h"
 
+#include "IWSessionPrivate.h"
 #include "IdealWorld.h"
 #include "IWConv.h"
 #include "Kismet/GameplayStatics.h"
@@ -20,14 +21,6 @@
 #include "Components/LineBatchComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 #include "ProceduralMeshComponent.h"
-
-struct FSessionCore
-{
-	IW::BuildModel Model;
-	IW::Basis PlaceRotation;
-	IW::Color Brush;
-	IW::AimResult LastAim;
-};
 
 namespace
 {
@@ -57,7 +50,7 @@ AIWSession::AIWSession()
 	Ghost->SetVisibility(false);
 	Marker = CreateDefaultSubobject<ULineBatchComponent>(TEXT("AimLines"));
 	Marker->SetupAttachment(Root);
-	Core->Model.OnChanged = [this]() { SyncVisuals(); };
+	Core->Model.OnChanged = [this]() { ++EditSerial; SyncVisuals(); };
 	RefreshLabels();
 }
 
@@ -167,6 +160,9 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 	}
 	const IW::Vec3 Origin = IWConv::FromUE(CameraCm);
 	const IW::Vec3 Dir = IWConv::FromUEDir(Direction).Normalized();
+	Core->CamOrigin = Origin;
+	Core->CamDir = Dir;
+	if (Core->bScaling && Core->bPointer) { UpdateScale(); }
 	Core->LastAim = IW::Placement::Aim(Core->Model, Origin, Dir, 400.0);
 	if (!Core->LastAim.bHasTarget)
 	{
@@ -179,6 +175,7 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 				HoverLabel = TEXT("Outside the build grid. The grey pad ahead is where parts go.");
 			}
 		}
+		DrawEdit();
 		return;
 	}
 	bHaveAim = true;
@@ -193,9 +190,10 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 	{
 		HoverLabel = TEXT("Pad");
 	}
-	if (Tool != 1)
+	if (Tool != 1 || Core->bPasteArmed)
 	{
 		Ghost->SetVisibility(false);
+		DrawEdit();
 		return;
 	}
 
@@ -218,16 +216,11 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 	Ghost->SetVisibility(true);
 	const IW::Color Mark = bFits ? IW::Color(0.25f, 0.9f, 0.35f) : IW::Color(0.95f, 0.25f, 0.18f);
 	DrawBounds(Marker, IW::Records::BoundsOf(Draft), IWConv::ToLinear(Mark));
+	DrawEdit();
 }
 
-void AIWSession::PrimaryUse()
+void AIWSession::PlaceAtCursor()
 {
-	if (bSpawned) { return; }
-	if (Tool == 2)
-	{
-		DeleteHover();
-		return;
-	}
 	if (!bHaveAim)
 	{
 		Say(HoverLabel.IsEmpty() ? TEXT("Point at the grey build pad.") : HoverLabel);
@@ -261,12 +254,6 @@ void AIWSession::DeleteHover()
 	GhostKey.Reset();
 }
 
-void AIWSession::SetTool(int32 NewTool)
-{
-	Tool = NewTool == 2 ? 2 : 1;
-	GhostKey.Reset();
-	Say(Tool == 1 ? TEXT("Place.") : TEXT("Delete."));
-}
 
 void AIWSession::CyclePart(int32 Delta)
 {
@@ -319,14 +306,6 @@ void AIWSession::CycleMaterial(int32 Delta)
 	MaterialIndex = (MaterialIndex + Delta % Count + Count) % Count;
 	RefreshLabels();
 	GhostKey.Reset();
-}
-
-void AIWSession::Turn(int32 Axis)
-{
-	Core->PlaceRotation = IW::QuarterTurn(Axis) * Core->PlaceRotation;
-	GhostKey.Reset();
-	const TCHAR* Name = Axis == 0 ? TEXT("X") : (Axis == 1 ? TEXT("Y") : TEXT("Z"));
-	Say(FString::Printf(TEXT("Turned 90 degrees about %s."), Name));
 }
 
 void AIWSession::Undo()
