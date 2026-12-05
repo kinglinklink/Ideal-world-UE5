@@ -57,10 +57,17 @@ static void TestJson()
 
 static void TestTables()
 {
-	EXPECT(Materials::All().size() == 30, "30 materials incl. frictionless: %zu", Materials::All().size());
+	EXPECT(Materials::All().size() == 32, "32 materials incl. frictionless: %zu", Materials::All().size());
 	EXPECT(Materials::Info("steel").Density == 7850.0, "steel density");
+	EXPECT(Materials::Info("cobalt_titanium").Density == 220.0 && Materials::Info("cobalt_titanium").StrengthMPa == 6000.0, "cobalt-titanium");
+	EXPECT(Materials::Info("depleted_uranium").Density == 19050.0, "depleted uranium");
 	EXPECT(Materials::Info("nonsense").Id == "plastic", "default material");
-	EXPECT(Parts::All().size() == 85, "part count %zu", Parts::All().size());
+	EXPECT(Parts::All().size() == 94, "part count %zu", Parts::All().size());
+	EXPECT(Parts::Has("ladder") && Parts::Has("curved_wedge") && Parts::Has("rounded_wedge") && Parts::Has("half_cone")
+		&& Parts::Has("half_frustum") && Parts::Has("gamepad_input") && Parts::Has("camera")
+		&& Parts::Has("reload_gate") && Parts::Has("seeker"), "build 2 parts");
+	EXPECT(Parts::IsControlPart("camera") && Parts::IsControlPart("gamepad_input") && !Parts::IsControlPart("ladder"), "control parts");
+	EXPECT(Ports::InputsOf("ladder").size() == 1 && Ports::OutputsOf("seeker").size() == 7, "new ports");
 	for (const PartType& T : Parts::All())
 	{
 		bool Known = false;
