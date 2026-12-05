@@ -28,6 +28,8 @@ public:
 
 	/** Feet on the ground, look set, falling speed cleared. */
 	void TeleportFeet(const FVector& FeetCm, const FRotator& Look);
+	float SpeedMs() const { return Velocity.Size() * 0.01f; }
+	float FeltG = 1.0f;
 
 private:
 	void FindSession();

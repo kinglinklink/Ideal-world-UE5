@@ -31,6 +31,10 @@ public:
 	void PrimaryRelease();
 	void DeleteHover();
 	void SetTool(int32 NewTool);
+	void ForceTool(int32 NewTool);
+	void MoveSelectionAxis(int32 Axis, int32 Sign);
+	void SaveNamed(const FString& Name);
+	void DeleteSaveFile(const FString& Path);
 	void CyclePart(int32 Delta);
 	void CycleMaterial(int32 Delta);
 	void SelectPartId(const FString& Id);
@@ -44,6 +48,8 @@ public:
 	void DeleteSelection();
 	void Grab();
 	void CancelGrab();
+	/** True if Esc was used to close a build window or put a grab back. */
+	bool ConsumeEscape();
 	void CopyConfig();
 	void PasteConfig();
 	void Undo();
@@ -58,6 +64,7 @@ public:
 	void ArmModule(const FString& Name);
 
 	int32 SelectedUid() const;
+	int32 SelectedCount() const;
 	FString SelectedTitle() const;
 	void StepSize(int32 Axis, int32 Delta);
 	int32 SettingCount() const;

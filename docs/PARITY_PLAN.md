@@ -226,7 +226,36 @@ Also in "planes" later: traffic light planes, blimps and the airship, the carrie
 
 ### Meta, screens, audio
 
-All missing: title and three save slots, cash, missions, races, ghosts, fleet (8), fuel pumps, photo camera, bird guide, failure log, world map, minimap, targeting HUD, inspector, stress view, replay, test stand, performance overlay, settings, parts guide, menus, gamepad, and the sound set. Godot generates sounds and material textures with Python; the port can do the same later rather than checking in binaries.
+The picture tour of every Godot screen is `docs/reference/menus-and-screens-build39.pdf`. The shell of the title, save slots, pause, settings, parts guide and performance overlay is in place (the HUD reads Build 5.1). Cash, missions, races, ghosts, the fleet, fuel pumps, the photo camera, the bird guide, the failure log, the world map, the minimap, the targeting HUD, the inspector, the stress view, the replay and the test stand are still missing. Godot generates sounds and material textures with Python; the port can do the same later rather than checking in binaries.
+
+### Screens from the Build 39 tour
+
+The shape (where the panel sits, what it is called, which key opens and closes it) follows the PDF. The styling is cleaner than Godot: rounded panels, a light translucency, one cheap blur behind a modal, and hover and press states. Build 6 in the table below is still aero. This UI pass is stamped 5.1 so it does not take that number.
+
+| Screen | Opens | Closes | Milestone |
+| --- | --- | --- | --- |
+| Title screen | Game start; Title screen in the pause menu | Play | 5.1, done |
+| Save slots | Play; Switch save slot | Continue, New game, Back | 5.1, done. Money, races and birds on the card arrive with those systems. |
+| Pause menu | Esc | Esc or Resume | 5.1, done. The cursor is never captured, so the first Esc opens the menu. |
+| Settings | Settings on the title, pause menu or top bar | Close or Esc | 5.1, done. Display options apply now and are chosen for a 3070 Ti. Sound and world rows are kept for later builds. |
+| Parts guide | F1 or Guide (F1) | F1 or Esc | 5.1, done. Short pages, plus one page per part. |
+| Build tools 1–6 | 1 Place, 2 Delete, 3 Config, 4 Transform, 5 Paint, 6 Scale | the same key again | 3, restyled in 5.1 |
+| Sub-assemblies | 7 or Sub-assemblies | 7 or Close | 3, restyled in 5.1 |
+| Saves | Saves on the bottom bar (F8 still opens it) | Saves again or Close | 3, restyled in 5.1 |
+| Performance overlay | F3 | F3 | 5.1, done. Frame time and part counts are real. Per-system times fill in with those systems. |
+| Fleet | Fleet on the top bar | Close | 18 |
+| Weather | Weather on the top bar | Weather again | 15 |
+| Missions | J or Missions (J) | the same again | 18 |
+| Bird guide | B or Birds (B) | the same again | 16 |
+| Photo camera | C | C or Esc | 19 |
+| Photos gallery | Photos on the top bar | Photos again | 19 |
+| Full map | M | M or Esc | 19 |
+| Inspector | 8, build spawned | 8 | 19 |
+| Stress view | 9, build spawned | 9 | 11 |
+| Failure log | L | L | 11 |
+| Replay | 0 | Esc, Space or 0 | 19 |
+| Test stand | Test stand, bottom left | Back to the pad | 19 |
+| Top bar: Open hangar, To runway | those buttons | — | 13, with the runway and the hangar door |
 
 ## Milestone builds
 
@@ -239,6 +268,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 | **3 (this branch)** | Paint, config (size, settings, links), transform, copy and paste, grab, scale, sub-assemblies, and a save list. Keys 1–7 and F8. |
 | **4 (this branch)** | Sit with E, stand with Space, look through a camera linked to the seat, climb a ladder, and push a body with a force. Keys do not drive a machine until you are seated. |
 | **5 (this branch)** | Motors, servos, pistons, wheels, gears (slip correction), springs, clutches and brakes. Key inputs work only while seated. F11 loads `saves/example-car.json`: four driven wheels and two steering servos. |
+| **5.1** | The menus from the Build 39 tour that do not need a later system: title, save slots, pause, settings, parts guide, performance overlay, and a restyle of the build tools. The on-screen stamp says Build 5.1. Build 6 stays aero. |
 | **6** | Aero panels, body drag, propellers, lift gas, centre of mass and centre of lift. A wing and a thruster leave the ground and can stall. |
 | **7** | Logic runs on the 240 Hz step, one tick of delay, same as Godot: inputs, gates, PID, PWM, sensors, instruments. Seated keys. A PID holds a wing level. |
 | **8** | Fluids and engines: tanks, pumps, the jet stack, rockets, fuel. Throttle a jet. |
@@ -251,8 +281,8 @@ Each build is one testing session. Do them in order. A build does not start unti
 | **15** | Day, weather, seasons, ice. |
 | **16** | Traffic planes, boats, blimps, birds. |
 | **17** | Caves, towers, volcano, the other disasters. |
-| **18** | Slots, missions, races, ghosts, fleet, fuel pumps, the title menu. |
-| **19** | Map, guides, inspector, replay, test stand, photo camera, settings, the performance overlay, gamepad on foot. |
+| **18** | Missions, races, ghosts, fleet, fuel pumps. The three save slots and the title screen already open; this build fills them with money, races and the fleet window. |
+| **19** | Map, inspector, replay, test stand, photo camera, gamepad on foot. The parts guide, settings and performance overlay already open; this build adds the screens that need the world. |
 | **20** | Sound, material textures, merged meshes, and a pass on the 3070 Ti with the big planes in flight. |
 
 Builds 9 and 20 are the ones that prove the port. Builds 2–8 are what make Build 9 possible. The world and the meta game come after a plane can fly, because that is the core loop.

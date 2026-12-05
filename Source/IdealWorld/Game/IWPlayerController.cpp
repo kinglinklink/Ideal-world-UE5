@@ -1,8 +1,11 @@
 #include "IWPlayerController.h"
 
 #include "IWGameMode.h"
+#include "IWMenus.h"
 #include "IWPalette.h"
 #include "IWPanels.h"
+#include "IWStart.h"
+#include "IWPawn.h"
 #include "IWPawn.h"
 #include "IWSession.h"
 
@@ -16,11 +19,14 @@ struct FIWControllerUi
 {
 	TSharedPtr<SWidget> Palette;
 	TSharedPtr<SWidget> Panels;
+	TSharedPtr<SIWShell> Shell;
 };
 
 AIWPlayerController::AIWPlayerController()
 	: Ui(new FIWControllerUi())
 {
+	PrimaryActorTick.bTickEvenWhenPaused = true;
+	bShouldPerformFullTickWhenPaused = true;
 }
 
 AIWPlayerController::~AIWPlayerController()
@@ -60,7 +66,7 @@ void AIWPlayerController::ApplyCursorMode()
 		Viewport->SetMouseLockMode(EMouseLockMode::DoNotLock);
 		Viewport->SetHideCursorDuringCapture(true);
 	}
-	if (FSlateApplication::IsInitialized())
+	if (FSlateApplication::IsInitialized() && !(Ui && Ui->Shell.IsValid() && Ui->Shell->BlocksGame()))
 	{
 		FSlateApplication::Get().SetAllUserFocusToGameViewport();
 	}
@@ -82,9 +88,11 @@ void AIWPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		{
 			Viewport->RemoveViewportWidgetContent(Ui->Palette.ToSharedRef());
 			if (Ui->Panels.IsValid()) { Viewport->RemoveViewportWidgetContent(Ui->Panels.ToSharedRef()); }
+			if (Ui->Shell.IsValid()) { Viewport->RemoveViewportWidgetContent(Ui->Shell.ToSharedRef()); }
 		}
 		Ui->Palette.Reset();
 		Ui->Panels.Reset();
+		Ui->Shell.Reset();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -107,6 +115,10 @@ void AIWPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &AIWPlayerController::OnSecondaryReleased);
 	InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &AIWPlayerController::OnLookPressed);
 	InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Released, this, &AIWPlayerController::OnLookReleased);
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AIWPlayerController::NotifyEscape);
+	InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AIWPlayerController::NotifyGuide);
+	InputComponent->BindKey(EKeys::F3, IE_Pressed, this, &AIWPlayerController::NotifyPerf);
+	InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AIWPlayerController::NotifyRespawn);
 }
 
 static AIWSession* FindSession(const UWorld* World)
@@ -117,7 +129,7 @@ static AIWSession* FindSession(const UWorld* World)
 
 void AIWPlayerController::OnPrimary()
 {
-	if (bLooking || IsCursorOverUi()) { return; }
+	if (bLooking || IsUiBlocking() || IsCursorOverUi()) { return; }
 	if (AIWSession* Session = FindSession(GetWorld()))
 	{
 		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
@@ -171,6 +183,12 @@ void AIWPlayerController::PlayerTick(float DeltaTime, bool bGamePaused)
 {
 	Super::PlayerTick(DeltaTime, bGamePaused);
 	if (!bCursorApplied) { ApplyCursorMode(); }
+	if (Ui && Ui->Palette.IsValid() && Ui->Shell.IsValid())
+	{
+		const EVisibility Tools = Ui->Shell->BlocksGame() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible;
+		Ui->Palette->SetVisibility(Tools);
+		if (Ui->Panels.IsValid()) { Ui->Panels->SetVisibility(Tools); }
+	}
 	if (AIWSession* Session = FindSession(GetWorld()))
 	{
 		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
@@ -222,7 +240,7 @@ bool AIWPlayerController::IsCursorOverUi() const
 	if (!User.IsValid()) { return false; }
 	for (TSharedPtr<SWidget> Widget = User->GetHoveredWidget(); Widget.IsValid(); Widget = Widget->GetParentWidget())
 	{
-		if (Widget == Ui->Palette || Widget == Ui->Panels) { return true; }
+		if (Widget == Ui->Palette || Widget == Ui->Panels || Widget == Ui->Shell) { return true; }
 	}
 	return false;
 }
@@ -238,5 +256,45 @@ void AIWPlayerController::ShowPalette()
 	{
 		Viewport->AddViewportWidgetContent(Ui->Palette.ToSharedRef(), 20);
 		Viewport->AddViewportWidgetContent(Ui->Panels.ToSharedRef(), 30);
+		Ui->Shell = SNew(SIWShell, this);
+		Viewport->AddViewportWidgetContent(Ui->Shell.ToSharedRef(), 80);
+		if (Ui->Shell->BlocksGame())
+		{
+			Ui->Palette->SetVisibility(EVisibility::Collapsed);
+			Ui->Panels->SetVisibility(EVisibility::Collapsed);
+		}
 	}
+}
+
+void AIWPlayerController::NotifyEscape()
+{
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		if (Session->ConsumeEscape()) { return; }
+	}
+	if (Ui && Ui->Shell.IsValid()) { Ui->Shell->CloseTop(); }
+}
+
+void AIWPlayerController::NotifyGuide()
+{
+	if (Ui && Ui->Shell.IsValid()) { Ui->Shell->OpenGuide(); }
+}
+
+void AIWPlayerController::NotifyPerf()
+{
+	if (Ui && Ui->Shell.IsValid()) { Ui->Shell->TogglePerf(); }
+}
+
+void AIWPlayerController::NotifyRespawn()
+{
+	if (IsUiBlocking()) { return; }
+	if (AIWPawn* Pawn = Cast<AIWPawn>(GetPawn()))
+	{
+		Pawn->TeleportFeet(IWStart::FeetCm(), IWStart::Look());
+	}
+}
+
+bool AIWPlayerController::IsUiBlocking() const
+{
+	return Ui && Ui->Shell.IsValid() && Ui->Shell->BlocksGame();
 }

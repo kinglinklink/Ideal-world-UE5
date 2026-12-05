@@ -6,6 +6,7 @@ Merge in this order, then update the editor once, from the last merge. Each pull
 2. The Build 3 pull request (paint, config, transform, copy, grab, scale, saves) into `main`.
 3. The Build 4 pull request (sit, camera, ladder, push) into `main`.
 4. The Build 5 pull request (motors, servos, the example car) into `main`.
+5. The Build 5.1 pull request (menus) into `main`.
 
 ## Get that code into the editor
 
@@ -15,7 +16,7 @@ Do these in order. Skipping the close-and-rebuild step leaves the previous build
 2. **Fetch origin**, then **Pull origin**. The history must include the merge you just made.
 3. **Close the Unreal Editor completely**, including Live Coding. An editor left open keeps the old DLL.
 4. Double-click `IdealWorld.uproject` and let Development Editor compile. Do not press Play on a hot-reload prompt from an editor that was already open.
-5. Press Play. The top-right must read `Ideal World UE5 - Build 5` and a date and a short git sha. The Output Log prints the same line, then `play started, apron spawn`.
+5. Press Play. The corner readout must read `Ideal World UE5 - Build 5.1` and a date and a short git sha. The Output Log prints the same line, then `play started, apron spawn`. The first thing on screen is the title panel, on the left.
 
 If the corner says Build 2, 3 or 4, the editor is not running this merge.
 
@@ -111,3 +112,17 @@ The pad’s X is to your right as you face the pad, Z runs away from you, Y is u
 9. Enter, sit with E, and drive with W A S D. Space stands you up.
 
 Gears that mesh (parallel, rims touching) are held at the tooth ratio. A piston’s Extend input runs it out to its target length. A spring pulls toward its rest length. Those do not need the seat.
+
+## Build 5.1 — menus
+
+The pictures are `docs/reference/menus-and-screens-build39.pdf`. The panels sit where those pictures put them, and use the same names and keys. They are drawn cleaner than Godot: rounded corners, a translucent fill, a light blur only behind a modal, and a hover and a press state. Fleet, Weather, Missions, Birds, Photos, the map, the inspector, stress view, failure log, replay and the test stand stay for their own builds. Their buttons answer with that, instead of opening an empty window.
+
+1. Press Play. A panel on the left reads IDEAL WORLD, the Flathead Lake line, and Play, Parts guide, Settings, Quit. The world is behind it and paused. The version line is at the bottom of the panel.
+2. Settings. Display: VSync, a resolution slider, smoothing (Off, TAA, TSR), shadows, Laptop (fast) and Desktop (best). Desktop is the 3070 Ti choice: VSync, 100% resolution, TAA, shadows, High quality. Close or Esc returns to the title.
+3. Parts guide. A search box, a list of pages and every part, and the page on the right. Close or Esc returns to the title.
+4. Play. Three slot cards. An empty slot has New game. Continue on a used slot. New game on a used slot asks Start over? Delete asks Sure? Back returns to the title.
+5. New game. The title goes away. You are on the apron. The left edge has the nine category tabs. Place (1) opens that category’s parts, with Brush under the list. The bottom bar has Spawn, 1–6, Undo, Redo, Sub-assemblies (7) and Saves. The top bar has Respawn, Settings, Guide, and the later-build buttons. The bottom-right reads Parts, Speed, g, Altitude, Time, FPS and Build 5.1.
+6. Press 1 again. The tool goes away and the parts list closes. Press 5. Paint is a list of the 32 materials with a colour chip. Press 3, click a part. Config shows red, green and blue size buttons, Copy config, Paste config, settings and signals. Press 4. Transform lists Move X/Y/Z, Turn, Copy, Cut, Paste, Delete and Select all. Press 6. Scale is the instruction panel. Press 2. Delete says to click a part.
+7. Press 7. Sub-assemblies opens in the middle, with a name box and Close. Press Esc. It closes and the game does not pause. Press Esc again. Pause opens in the middle: Resume, Parts guide, Settings, Back to the build pad, Take the build to a runway, Switch save slot, Title screen, Quit game. Resume or Esc returns to the game.
+8. F1 opens the guide over the game. Esc closes it. F3 toggles the performance box in the top-right: fps, frame time, part count, body count. F3 again hides it.
+9. P, or Respawn on the top bar, puts you back on the apron.

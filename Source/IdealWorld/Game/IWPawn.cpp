@@ -205,6 +205,7 @@ void AIWPawn::HoldSeat(APlayerController* PC)
 	}
 	SetActorLocation(Cushion);
 	Velocity = SeatVelocity;
+	FeltG = 1.0f;
 	if (BodyMesh) { BodyMesh->SetVisibility(false); }
 	FVector Eye;
 	FRotator Look;
@@ -351,6 +352,7 @@ void AIWPawn::Move(float DeltaSeconds)
 
 	bGrounded = ProbeGround();
 	if (bGrounded && Velocity.Z < 0.0f) { Velocity.Z = 0.0f; }
+	FeltG = bGrounded ? 1.0f : FMath::Clamp(FMath::Abs(Velocity.Z) / 981.0f, 0.0f, 20.0f);
 	if (bGrounded)
 	{
 		FHitResult FloorHit;
@@ -428,7 +430,6 @@ void AIWPawn::Tick(float DeltaSeconds)
 	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Seven)) { Session->ToggleModules(); }
 	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::F8)) { Session->ToggleSaves(); }
 	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::G)) { Session->Grab(); }
-	if (!bTyping && PC->WasInputKeyJustPressed(EKeys::Escape)) { Session->CancelGrab(); }
 	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::C)) { Session->CopySelection(); }
 	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::X)) { Session->CutSelection(); }
 	if (!bTyping && bCtrl && PC->WasInputKeyJustPressed(EKeys::V)) { Session->Paste(bShift); }

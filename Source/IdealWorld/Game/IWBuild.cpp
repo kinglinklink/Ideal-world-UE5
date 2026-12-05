@@ -35,7 +35,7 @@ FString IWBuild::Label()
 	const FString Sha = GitShortSha();
 	if (Sha.IsEmpty())
 	{
-		return FString::Printf(TEXT("Ideal World UE5 - Build %d (%s)"), Number, Date());
+		return FString::Printf(TEXT("Ideal World UE5 - Build %s (%s)"), Stamp(), Date());
 	}
-	return FString::Printf(TEXT("Ideal World UE5 - Build %d (%s %s)"), Number, Date(), *Sha);
+	return FString::Printf(TEXT("Ideal World UE5 - Build %s (%s %s)"), Stamp(), Date(), *Sha);
 }

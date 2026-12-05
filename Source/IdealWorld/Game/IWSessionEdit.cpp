@@ -92,9 +92,9 @@ void AIWSession::SetPointer(bool bDown, bool bShift, bool bAlt)
 	Core->bAlt = bAlt;
 }
 
-void AIWSession::SetTool(int32 NewTool)
+void AIWSession::ForceTool(int32 NewTool)
 {
-	Tool = FMath::Clamp(NewTool, 1, 6);
+	Tool = FMath::Clamp(NewTool, 0, 6);
 	if (Core)
 	{
 		Core->bScaling = false;
@@ -103,12 +103,19 @@ void AIWSession::SetTool(int32 NewTool)
 	}
 	GhostKey.Reset();
 	++EditSerial;
-	Say(FString::Printf(TEXT("Tool: %s."), ToolName(Tool)));
+	Say(Tool == 0 ? TEXT("Tool put away.") : FString::Printf(TEXT("Tool: %s."), ToolName(Tool)));
+}
+
+void AIWSession::SetTool(int32 NewTool)
+{
+	if (NewTool == Tool) { ForceTool(0); return; }
+	ForceTool(NewTool);
 }
 
 void AIWSession::PrimaryUse()
 {
 	if (bSpawned || !Core) { return; }
+	if (Tool == 0 && !Core->bPasteArmed) { return; }
 	if (Core->bPasteArmed)
 	{
 		Paste(false);
@@ -342,6 +349,55 @@ IW::IVec3 PasteBaseOf(const FSessionCore& Core)
 		Base[Axis] = (int)std::floor(Surface - Core.ClipHigh[Axis] + 0.001);
 	}
 	return Base;
+}
+
+void AIWSession::MoveSelectionAxis(int32 Axis, int32 Sign)
+{
+	if (bSpawned || !Core || Core->Selection.empty() || Tool != 4 || Axis < 0 || Axis > 2 || Sign == 0) { return; }
+	IW::IVec3 Step;
+	Step[Axis] = Sign * IW::Units::UnitsPerCell;
+	std::map<int, IW::PartRecord> Updates;
+	for (int Uid : Core->Selection)
+	{
+		if (!Core->Model.HasPart(Uid)) { continue; }
+		IW::PartRecord R = Core->Model.Get(Uid);
+		R.Pos = R.Pos + Step;
+		Updates[Uid] = R;
+	}
+	const std::string Problem = Core->Model.UpdateParts(Updates);
+	if (!Problem.empty()) { Say(UTF8_TO_TCHAR(Problem.c_str())); }
+}
+
+void AIWSession::SaveNamed(const FString& Name)
+{
+	if (bSpawned)
+	{
+		Say(TEXT("Go back to build before saving."));
+		return;
+	}
+	const FString Clean = UTF8_TO_TCHAR(IW::SaveFormat::CleanName(TCHAR_TO_UTF8(*Name)).c_str());
+	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Builds"));
+	IFileManager::Get().MakeDirectory(*Dir, true);
+	const FString Path = FPaths::Combine(Dir, Clean + TEXT(".json"));
+	const std::string Body = IW::SaveFormat::SaveBuild(Core->Model, TCHAR_TO_UTF8(*Clean));
+	TArray<uint8> Bytes;
+	Bytes.Append(reinterpret_cast<const uint8*>(Body.data()), (int32)Body.size());
+	if (!FFileHelper::SaveArrayToFile(Bytes, *Path))
+	{
+		Say(TEXT("Could not write that save."));
+		return;
+	}
+	++EditSerial;
+	Say(FString::Printf(TEXT("Saved %s."), *Clean));
+}
+
+void AIWSession::DeleteSaveFile(const FString& Path)
+{
+	if (IFileManager::Get().Delete(*Path))
+	{
+		++EditSerial;
+		Say(TEXT("Deleted that save."));
+	}
 }
 
 void AIWSession::Nudge(const FVector& CamForward, const FVector& CamRight, int32 Which)
@@ -582,6 +638,20 @@ void AIWSession::Grab()
 	Say(TEXT("Carrying the selection. Click where it goes. Esc or G puts it back."));
 }
 
+bool AIWSession::ConsumeEscape()
+{
+	if (bSavesOpen) { ToggleSaves(); return true; }
+	if (bModulesOpen) { ToggleModules(); return true; }
+	if (Core && Core->bGrabbed) { CancelGrab(); return true; }
+	if (Core && Core->bPasteArmed)
+	{
+		Core->bPasteArmed = false;
+		Say(TEXT("Paste cancelled."));
+		return true;
+	}
+	return false;
+}
+
 void AIWSession::CancelGrab()
 {
 	if (!Core || !Core->bGrabbed)
@@ -605,6 +675,17 @@ int32 AIWSession::SelectedUid() const
 {
 	if (!Core || Core->Selection.empty() || !Core->Model.HasPart(Core->Selection[0])) { return 0; }
 	return Core->Selection[0];
+}
+
+int32 AIWSession::SelectedCount() const
+{
+	if (!Core) { return 0; }
+	int32 Count = 0;
+	for (int Uid : Core->Selection)
+	{
+		if (Core->Model.HasPart(Uid)) { ++Count; }
+	}
+	return Count;
 }
 
 FString AIWSession::SelectedTitle() const
