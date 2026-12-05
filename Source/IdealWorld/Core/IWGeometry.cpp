@@ -1099,7 +1099,9 @@ namespace IW
 			}
 			else
 			{
-				for (const Tri& Triangle : UnitMesh(Type).Tris)
+				const MeshOptions DefaultOptions;
+				const MeshData& Shape = UnitMesh(Type, DefaultOptions);
+				for (const Tri& Triangle : Shape.Tris)
 				{
 					for (const Vec3* Corner : {&Triangle.A, &Triangle.B, &Triangle.C})
 					{
@@ -1120,7 +1122,8 @@ namespace IW
 			const PartType& T = Parts::Get(Type);
 			if (T.Collision == CollisionKind::Concave)
 			{
-				UnitMesh(Type);   // makes sure the recipe is known
+				const MeshOptions DefaultOptions;
+				UnitMesh(Type, DefaultOptions);   // makes sure the recipe is known
 				const auto RecipeFound = GeometryDetail::Recipes().find(Type);
 				if (RecipeFound != GeometryDetail::Recipes().end())
 				{

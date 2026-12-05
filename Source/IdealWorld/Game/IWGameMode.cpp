@@ -1,5 +1,6 @@
 #include "IWGameMode.h"
 
+#include "Engine/World.h"
 #include "IWConv.h"
 #include "IWPawn.h"
 #include "IWPlayerController.h"
