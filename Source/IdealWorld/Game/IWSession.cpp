@@ -417,6 +417,7 @@ void AIWSession::ToggleSpawn()
 		Machines.Empty();
 		BodyCount = 0;
 		bSpawned = false;
+		OccupiedSeat = 0;
 		SyncVisuals();
 		Say(TEXT("Back to build. The parts are where you left them."));
 		return;
@@ -468,6 +469,39 @@ void AIWSession::QuickSave()
 bool AIWSession::ReadTextFile(const FString& Path, FString& Out) const
 {
 	return FFileHelper::LoadFileToString(Out, *Path) && !Out.IsEmpty();
+}
+
+bool AIWSession::FindSeat(const FVector& ChestCm, FVector& CushionCm, FRotator& Heading, int32& Uid) const
+{
+	if (!bSpawned) { return false; }
+	float Best = 250.0f;
+	bool bFound = false;
+	for (const AActor* Actor : Machines)
+	{
+		const AIWMachineActor* Machine = Cast<AIWMachineActor>(Actor);
+		if (Machine && Machine->NearestSeat(ChestCm, Best, CushionCm, Heading, Uid)) { bFound = true; }
+	}
+	return bFound;
+}
+
+bool AIWSession::FollowSeat(int32 Uid, FVector& CushionCm, FRotator& Heading, FVector& VelocityCm) const
+{
+	for (const AActor* Actor : Machines)
+	{
+		const AIWMachineActor* Machine = Cast<AIWMachineActor>(Actor);
+		if (Machine && Machine->FollowSeat(Uid, CushionCm, Heading, VelocityCm)) { return true; }
+	}
+	return false;
+}
+
+bool AIWSession::CameraForSeat(int32 SeatUid, FVector& EyeCm, FRotator& Look, float& Fov) const
+{
+	for (const AActor* Actor : Machines)
+	{
+		const AIWMachineActor* Machine = Cast<AIWMachineActor>(Actor);
+		if (Machine && Machine->CameraForSeat(SeatUid, EyeCm, Look, Fov)) { return true; }
+	}
+	return false;
 }
 
 void AIWSession::FrameBuild()

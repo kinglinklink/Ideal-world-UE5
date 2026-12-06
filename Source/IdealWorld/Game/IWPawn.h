@@ -34,6 +34,10 @@ private:
 	void Look(float DeltaSeconds);
 	void Move(float DeltaSeconds);
 	bool ProbeGround() const;
+	void TrySit();
+	void StandUp();
+	void HoldSeat(APlayerController* PC);
+	void PushBody(const FHitResult& Hit, const FVector& Wish, float Dt);
 
 	UPROPERTY()
 	TObjectPtr<UCapsuleComponent> Capsule;
@@ -52,4 +56,10 @@ private:
 
 	FVector Velocity = FVector::ZeroVector;
 	bool bGrounded = false;
+	bool bSeated = false;
+	int32 SeatUid = 0;
+	FVector LadderNormal = FVector::ZeroVector;
+	float ViewYaw0 = 0.0f;
+	float ViewPitch0 = 0.0f;
+	bool bCameraView = false;
 };
