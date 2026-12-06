@@ -10,6 +10,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Layout/WidgetPath.h"
 #include "Widgets/SWidget.h"
 
 struct FIWControllerUi
@@ -167,9 +168,9 @@ void AIWPlayerController::OnLookReleased()
 	ApplyCursorMode();
 }
 
-void AIWPlayerController::PlayerTick(float DeltaTime, bool bGamePaused)
+void AIWPlayerController::PlayerTick(float DeltaTime)
 {
-	Super::PlayerTick(DeltaTime, bGamePaused);
+	Super::PlayerTick(DeltaTime);
 	if (!bCursorApplied) { ApplyCursorMode(); }
 	if (AIWSession* Session = FindSession(GetWorld()))
 	{
@@ -218,10 +219,12 @@ bool AIWPlayerController::GetAimRay(FVector& Origin, FVector& Direction) const
 bool AIWPlayerController::IsCursorOverUi() const
 {
 	if (!Ui || !Ui->Palette.IsValid() || !FSlateApplication::IsInitialized()) { return false; }
-	const TSharedPtr<FSlateUser> User = FSlateApplication::Get().GetCursorUser();
-	if (!User.IsValid()) { return false; }
-	for (TSharedPtr<SWidget> Widget = User->GetHoveredWidget(); Widget.IsValid(); Widget = Widget->GetParentWidget())
+	FSlateApplication& App = FSlateApplication::Get();
+	const FWidgetPath Path = App.LocateWindowUnderMouse(App.GetCursorPos(), App.GetInteractiveTopLevelWindows());
+	if (!Path.IsValid()) { return false; }
+	for (int32 Index = 0; Index < Path.Widgets.Num(); ++Index)
 	{
+		const TSharedRef<SWidget> Widget = Path.Widgets[Index].Widget;
 		if (Widget == Ui->Palette || Widget == Ui->Panels) { return true; }
 	}
 	return false;

@@ -77,6 +77,7 @@ public:
 	bool FindSeat(const FVector& ChestCm, FVector& CushionCm, FRotator& Heading, int32& Uid) const;
 	bool FollowSeat(int32 Uid, FVector& CushionCm, FRotator& Heading, FVector& VelocityCm) const;
 	bool CameraForSeat(int32 SeatUid, FVector& EyeCm, FRotator& Look, float& Fov) const;
+	void Say(const FString& Text);
 
 	int32 Tool = 1;
 	/** The seat the player is sitting in, or 0. Key inputs read this. */
@@ -103,8 +104,8 @@ private:
 	void SyncVisuals();
 	void ClearVisuals();
 	void RefreshLabels();
-	void Say(const FString& Text);
 	void FrameBuild();
+	bool ReadTextFile(const FString& Path, FString& Out) const;
 	int32 SpawnBodies();
 
 	struct FIWDrive* Drive = nullptr;
