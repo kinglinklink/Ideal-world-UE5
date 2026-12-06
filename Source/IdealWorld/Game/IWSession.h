@@ -104,6 +104,7 @@ private:
 	void RefreshLabels();
 	void Say(const FString& Text);
 	void FrameBuild();
+	bool ReadTextFile(const FString& Path, FString& Out) const;
 	int32 SpawnBodies();
 
 	FSessionCore* Core = nullptr;

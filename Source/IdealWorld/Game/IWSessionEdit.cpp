@@ -922,12 +922,13 @@ void AIWSession::LoadFile(const FString& Path)
 		Say(TEXT("Go back to build before loading."));
 		return;
 	}
-	std::string Text;
-	if (!ReadFile(Path, Text))
+	FString Loaded;
+	if (!ReadTextFile(Path, Loaded))
 	{
 		Say(FString::Printf(TEXT("Could not read %s"), *Path));
 		return;
 	}
+	const std::string Text(TCHAR_TO_UTF8(*Loaded));
 	const IW::SaveFormat::LoadResult Result = IW::SaveFormat::LoadBuild(Core->Model, Text, TCHAR_TO_UTF8(*FPaths::GetBaseFilename(Path)));
 	if (!Result.Error.empty())
 	{
@@ -967,12 +968,13 @@ void AIWSession::SaveModuleNamed(const FString& Name)
 
 void AIWSession::ArmModule(const FString& Path)
 {
-	std::string Text;
-	if (!ReadFile(Path, Text))
+	FString Loaded;
+	if (!ReadTextFile(Path, Loaded))
 	{
 		Say(TEXT("Could not read that sub-assembly."));
 		return;
 	}
+	const std::string Text(TCHAR_TO_UTF8(*Loaded));
 	Core->Clipboard = IW::SaveFormat::LoadModule(Text);
 	if (Core->Clipboard.empty())
 	{
