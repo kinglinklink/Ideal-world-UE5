@@ -27,6 +27,11 @@ public:
 
 	/** Where the build tool should look this frame. */
 	bool GetAimRay(FVector& Origin, FVector& Direction) const;
+	void NotifyEscape();
+	void NotifyGuide();
+	void NotifyPerf();
+	void NotifyRespawn();
+	bool IsUiBlocking() const;
 
 private:
 	void ApplyCursorMode();

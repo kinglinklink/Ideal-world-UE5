@@ -2,6 +2,7 @@
 
 #include "IWBuild.h"
 #include "IWGameMode.h"
+#include "IWPawn.h"
 #include "IWSession.h"
 
 #include "Engine/Canvas.h"
@@ -14,68 +15,70 @@ void AIWHUD::DrawHUD()
 
 	const float CX = Canvas->SizeX * 0.5f;
 	const float CY = Canvas->SizeY * 0.5f;
-	const FLinearColor White(0.92f, 0.94f, 0.96f);
-	const FLinearColor Dim(0.75f, 0.78f, 0.82f);
-	DrawLine(CX - 8.0f, CY, CX - 2.0f, CY, White, 1.5f);
-	DrawLine(CX + 2.0f, CY, CX + 8.0f, CY, White, 1.5f);
-	DrawLine(CX, CY - 8.0f, CX, CY - 2.0f, White, 1.5f);
-	DrawLine(CX, CY + 2.0f, CX, CY + 8.0f, White, 1.5f);
+	const FLinearColor Ink(0.94f, 0.95f, 0.97f, 0.95f);
+	const FLinearColor Muted(0.70f, 0.74f, 0.78f, 0.9f);
+	const FLinearColor Yellow(0.95f, 0.82f, 0.35f, 1.0f);
+	DrawLine(CX - 7.0f, CY, CX - 2.0f, CY, Ink, 1.25f);
+	DrawLine(CX + 2.0f, CY, CX + 7.0f, CY, Ink, 1.25f);
+	DrawLine(CX, CY - 7.0f, CX, CY - 2.0f, Ink, 1.25f);
+	DrawLine(CX, CY + 2.0f, CX, CY + 7.0f, Ink, 1.25f);
+
+	UFont* Small = GEngine ? GEngine->GetSmallFont() : nullptr;
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	if (!Small) { Small = Font; }
+	if (!Small) { return; }
 
 	const AIWGameMode* Mode = GetWorld() ? Cast<AIWGameMode>(GetWorld()->GetAuthGameMode()) : nullptr;
 	const AIWSession* Session = Mode ? Mode->Session.Get() : nullptr;
-	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
-	UFont* Small = GEngine ? GEngine->GetSmallFont() : nullptr;
-	if (!Font) { return; }
+	const AIWPawn* Pawn = Cast<AIWPawn>(GetOwningPawn());
+	const float Speed = Pawn ? Pawn->SpeedMs() : 0.0f;
+	const float Gee = Pawn ? Pawn->FeltG : 1.0f;
+	const float Altitude = Pawn ? 901.0f + Pawn->GetActorLocation().Z * 0.01f : 901.0f;
+	const float Dt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+	const float Fps = Dt > 0.0001f ? 1.0f / Dt : 0.0f;
 
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, 16.0f, 880.0f, Session && Session->bSpawned ? 168.0f : 210.0f);
-	float Y = 24.0f;
-	auto Line = [&](const FString& Text, const FLinearColor& Color, UFont* UseFont) {
-		DrawText(Text, Color, 28.0f, Y, UseFont, 1.0f, false);
-		Y += UseFont == Small ? 16.0f : 20.0f;
+	float Y = 18.0f;
+	auto Line = [&](const FString& Text, const FLinearColor& Color) {
+		DrawText(Text, Color, 22.0f, Y, Small, 1.0f, false);
+		Y += 16.0f;
 	};
-
-	const FString Stamp = IWBuild::Label();
-	float StampW = 0.0f;
-	float StampH = 0.0f;
-	GetTextSize(Stamp, StampW, StampH, Small ? Small : Font, 1.0f);
-	DrawText(Stamp, White, Canvas->SizeX - StampW - 16.0f, 12.0f, Small ? Small : Font, 1.0f, false);
-	Line(TEXT("Ideal World"), White, Font);
-	if (!Session)
+	if (Session && Session->bSpawned)
 	{
-		Line(TEXT("Waiting for the build session."), Dim, Small);
-		return;
-	}
-	const TCHAR* Tool = TEXT("Place");
-	switch (Session->Tool)
-	{
-	case 2: Tool = TEXT("Delete"); break;
-	case 3: Tool = TEXT("Config"); break;
-	case 4: Tool = TEXT("Transform"); break;
-	case 5: Tool = TEXT("Paint"); break;
-	case 6: Tool = TEXT("Scale"); break;
-	default: break;
-	}
-	Line(Session->bSpawned ? TEXT("Spawned") : FString::Printf(TEXT("Tool: %s"), Tool), White, Font);
-	if (!Session->bSpawned)
-	{
-		Line(Session->PartLabel, White, Small);
-		Line(Session->MaterialLabel, Dim, Small);
-		if (!Session->HoverLabel.IsEmpty())
+		Line(TEXT("WASD walks until you sit.  E sit.  Space stand.  Wheel zoom.  Right mouse look."), Muted);
+		Line(TEXT("Keys on the build work only while you are seated."), Muted);
+		if (Session->OccupiedSeat != 0)
 		{
-			Line(FString::Printf(TEXT("Pointing at: %s"), *Session->HoverLabel), Dim, Small);
+			Line(TEXT("Space to stand up"), Yellow);
 		}
 	}
-	Line(FString::Printf(TEXT("%d parts    %.1f kg"), Session->PartCount, Session->MassKg), White, Small);
-	if (!Session->Status.IsEmpty()) { Line(Session->Status, FLinearColor(0.95f, 0.88f, 0.55f), Small); }
+	else
+	{
+		Line(TEXT("WASD walk    Shift run    Space jump    E sit once spawned    Wheel zoom    Right mouse look"), Muted);
+		Line(TEXT("1 Place   2 Delete   3 Config   4 Transform   5 Paint   6 Scale    again puts the tool away"), Muted);
+		Line(TEXT("7 sub-assemblies    G grab    R T Y turn    Enter spawn    Esc pause    F1 guide    F3 performance"), Muted);
+	}
+	if (Session && !Session->Status.IsEmpty())
+	{
+		Y += 4.0f;
+		Line(Session->Status, Yellow);
+	}
 
-	const float HelpTop = Canvas->SizeY - 92.0f;
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, HelpTop, 1100.0f, 76.0f);
-	const TCHAR* Help = Session->bSpawned
-		? TEXT("E sit (keys work only then)    Space stand    WASD walks until you sit    F11 example car")
-		: TEXT("1 Place  2 Delete  3 Config  4 Transform  5 Paint  6 Scale  7 assemblies  F8 saves  F11 car");
-	DrawText(Help, Dim, 28.0f, HelpTop + 6.0f, Small, 1.0f, false);
-	DrawText(TEXT("R T Y turn    arrows move a selection    G grab    Ctrl+C/X/V copy    Ctrl+Z undo    Enter spawn"),
-		Dim, 28.0f, HelpTop + 26.0f, Small, 1.0f, false);
-	DrawText(TEXT("Paint uses the material on the left. Config is the panel on the right. Green fits, red does not."),
-		Dim, 28.0f, HelpTop + 46.0f, Small, 1.0f, false);
+	const FString Rows[] = {
+		Session ? FString::Printf(TEXT("Parts  %d"), Session->PartCount) : TEXT("Parts  0"),
+		FString::Printf(TEXT("Speed  %.1f m/s"), Speed),
+		FString::Printf(TEXT("g  %.2f"), Gee),
+		FString::Printf(TEXT("Altitude  %.0f m"), Altitude),
+		FDateTime::Now().ToString(TEXT("Time  %H:%M")),
+		FString::Printf(TEXT("FPS  %.0f"), Fps),
+		IWBuild::Label(),
+	};
+	float Bottom = Canvas->SizeY - 18.0f - 16.0f * UE_ARRAY_COUNT(Rows);
+	for (const FString& Row : Rows)
+	{
+		float W = 0.0f;
+		float H = 0.0f;
+		GetTextSize(Row, W, H, Small, 1.0f);
+		DrawText(Row, Row.StartsWith(TEXT("Ideal")) ? Muted : Ink, Canvas->SizeX - W - 22.0f, Bottom, Small, 1.0f, false);
+		Bottom += 16.0f;
+	}
 }
