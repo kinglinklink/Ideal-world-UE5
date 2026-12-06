@@ -1,7 +1,12 @@
 #include "IWPlayerController.h"
 
 #include "IWGameMode.h"
+#include "IdealWorld.h"
+#include "IWMenus.h"
 #include "IWPalette.h"
+#include "IWPanels.h"
+#include "IWStart.h"
+#include "IWPawn.h"
 #include "IWPawn.h"
 #include "IWSession.h"
 
@@ -15,11 +20,15 @@
 struct FIWControllerUi
 {
 	TSharedPtr<SWidget> Palette;
+	TSharedPtr<SWidget> Panels;
+	TSharedPtr<SIWShell> Shell;
 };
 
 AIWPlayerController::AIWPlayerController()
 	: Ui(new FIWControllerUi())
 {
+	PrimaryActorTick.bTickEvenWhenPaused = true;
+	bShouldPerformFullTickWhenPaused = true;
 }
 
 AIWPlayerController::~AIWPlayerController()
@@ -59,7 +68,7 @@ void AIWPlayerController::ApplyCursorMode()
 		Viewport->SetMouseLockMode(EMouseLockMode::DoNotLock);
 		Viewport->SetHideCursorDuringCapture(true);
 	}
-	if (FSlateApplication::IsInitialized())
+	if (FSlateApplication::IsInitialized() && !(Ui && Ui->Shell.IsValid() && Ui->Shell->BlocksGame()))
 	{
 		FSlateApplication::Get().SetAllUserFocusToGameViewport();
 	}
@@ -80,8 +89,12 @@ void AIWPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
 		{
 			Viewport->RemoveViewportWidgetContent(Ui->Palette.ToSharedRef());
+			if (Ui->Panels.IsValid()) { Viewport->RemoveViewportWidgetContent(Ui->Panels.ToSharedRef()); }
+			if (Ui->Shell.IsValid()) { Viewport->RemoveViewportWidgetContent(Ui->Shell.ToSharedRef()); }
 		}
 		Ui->Palette.Reset();
+		Ui->Panels.Reset();
+		Ui->Shell.Reset();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -99,10 +112,16 @@ void AIWPlayerController::SetupInputComponent()
 	// Bound here, not polled with WasInputKeyJustPressed. A captured mouse in
 	// PIE never delivered that poll, so left click did not place.
 	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AIWPlayerController::OnPrimary);
+	InputComponent->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AIWPlayerController::OnPrimaryReleased);
 	InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &AIWPlayerController::OnSecondaryPressed);
 	InputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &AIWPlayerController::OnSecondaryReleased);
 	InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &AIWPlayerController::OnLookPressed);
 	InputComponent->BindKey(EKeys::MiddleMouseButton, IE_Released, this, &AIWPlayerController::OnLookReleased);
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AIWPlayerController::NotifyEscape);
+	InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AIWPlayerController::NotifyGuide);
+	InputComponent->BindKey(EKeys::F3, IE_Pressed, this, &AIWPlayerController::NotifyPerf);
+	InputComponent->BindKey(EKeys::F4, IE_Pressed, this, &AIWPlayerController::TogglePlaceDebug);
+	InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AIWPlayerController::NotifyRespawn);
 }
 
 static AIWSession* FindSession(const UWorld* World)
@@ -113,8 +132,44 @@ static AIWSession* FindSession(const UWorld* World)
 
 void AIWPlayerController::OnPrimary()
 {
-	if (bLooking || IsCursorOverUi()) { return; }
-	if (AIWSession* Session = FindSession(GetWorld())) { Session->PrimaryUse(); }
+	AIWSession* Session = FindSession(GetWorld());
+	if (bLooking)
+	{
+		NotePlace(TEXT("click ignored: right or middle mouse is looking"));
+		return;
+	}
+	if (IsUiBlocking())
+	{
+		NotePlace(TEXT("click ignored: a menu is open"));
+		return;
+	}
+	FString Leaf;
+	if (IsCursorOverUi(&Leaf))
+	{
+		NotePlace(FString::Printf(TEXT("click ignored: cursor on a button (%s)"), *Leaf));
+		return;
+	}
+	if (Session)
+	{
+		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+		const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+		Session->SetPointer(true, bShift, bAlt);
+		Session->PrimaryUse();
+		NotePlace(FString::Printf(TEXT("click reached tool %d. %s"), Session->Tool, *Session->Status));
+	}
+	else
+	{
+		NotePlace(TEXT("click ignored: no build session"));
+	}
+}
+
+void AIWPlayerController::OnPrimaryReleased()
+{
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		Session->SetPointer(false, false, false);
+		Session->PrimaryRelease();
+	}
 }
 
 void AIWPlayerController::OnSecondaryPressed()
@@ -129,7 +184,7 @@ void AIWPlayerController::OnSecondaryReleased()
 	const bool bClick = LookTravel < 8.0f;
 	bLooking = false;
 	ApplyCursorMode();
-	if (bClick && !IsCursorOverUi())
+	if (bClick && !IsUiBlocking() && !IsCursorOverUi())
 	{
 		if (AIWSession* Session = FindSession(GetWorld())) { Session->DeleteHover(); }
 	}
@@ -152,6 +207,19 @@ void AIWPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
 	if (!bCursorApplied) { ApplyCursorMode(); }
+	if (Ui && Ui->Palette.IsValid() && Ui->Shell.IsValid())
+	{
+		const EVisibility Tools = Ui->Shell->BlocksGame() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible;
+		Ui->Palette->SetVisibility(Tools);
+		if (Ui->Panels.IsValid()) { Ui->Panels->SetVisibility(Tools); }
+	}
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+		const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
+		const bool bDown = IsInputKeyDown(EKeys::LeftMouseButton) && !bLooking && !IsUiBlocking() && !IsCursorOverUi();
+		Session->SetPointer(bDown, bShift, bAlt);
+	}
 	if (bLooking && !IsInputKeyDown(EKeys::RightMouseButton) && !IsInputKeyDown(EKeys::MiddleMouseButton))
 	{
 		bLooking = false;
@@ -189,17 +257,46 @@ bool AIWPlayerController::GetAimRay(FVector& Origin, FVector& Direction) const
 	return false;
 }
 
-bool AIWPlayerController::IsCursorOverUi() const
+bool AIWPlayerController::IsCursorOverUi(FString* LeafType) const
 {
-	if (!Ui || !Ui->Palette.IsValid() || !FSlateApplication::IsInitialized()) { return false; }
+	if (LeafType) { LeafType->Reset(); }
+	if (!FSlateApplication::IsInitialized()) { return false; }
 	FSlateApplication& App = FSlateApplication::Get();
+	// The game viewport is itself a Slate window. A full-screen overlay that
+	// does not accept clicks must not count, or every click looks like UI.
 	const FWidgetPath Path = App.LocateWindowUnderMouse(App.GetCursorPos(), App.GetInteractiveTopLevelWindows());
-	if (!Path.IsValid()) { return false; }
+	if (!Path.IsValid() || Path.Widgets.Num() == 0) { return false; }
+	const TSharedRef<SWidget> Leaf = Path.Widgets.Last().Widget;
+	const FString Type = Leaf->GetTypeAsString();
+	if (LeafType) { *LeafType = Type; }
+	if (!Leaf->GetVisibility().IsHitTestVisible()) { return false; }
+	if (Type.Contains(TEXT("Viewport")) || Type.Contains(TEXT("GameLayer")) || Type == TEXT("SOverlay"))
+	{
+		return false;
+	}
+	if (!Ui) { return false; }
 	for (int32 Index = 0; Index < Path.Widgets.Num(); ++Index)
 	{
-		if (Path.Widgets[Index].Widget == Ui->Palette) { return true; }
+		const TSharedRef<SWidget> Widget = Path.Widgets[Index].Widget;
+		if (Widget == Ui->Palette || Widget == Ui->Panels || Widget == Ui->Shell) { return true; }
 	}
 	return false;
+}
+
+void AIWPlayerController::NotePlace(const FString& Reason)
+{
+	PlaceDebug = Reason;
+	if (bPlaceDebug)
+	{
+		UE_LOG(LogIdealWorld, Display, TEXT("Place: %s"), *Reason);
+	}
+}
+
+void AIWPlayerController::TogglePlaceDebug()
+{
+	bPlaceDebug = !bPlaceDebug;
+	if (!bPlaceDebug) { PlaceDebug.Reset(); }
+	else { NotePlace(TEXT("place debug on. Click the pad.")); }
 }
 
 void AIWPlayerController::ShowPalette()
@@ -208,8 +305,50 @@ void AIWPlayerController::ShowPalette()
 	AIWSession* Session = FindSession(GetWorld());
 	if (!Session) { return; }
 	Ui->Palette = SNew(SIWPalette, Session);
+	Ui->Panels = SNew(SIWPanels, Session);
 	if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
 	{
 		Viewport->AddViewportWidgetContent(Ui->Palette.ToSharedRef(), 20);
+		Viewport->AddViewportWidgetContent(Ui->Panels.ToSharedRef(), 30);
+		Ui->Shell = SNew(SIWShell, this);
+		Viewport->AddViewportWidgetContent(Ui->Shell.ToSharedRef(), 80);
+		if (Ui->Shell->BlocksGame())
+		{
+			Ui->Palette->SetVisibility(EVisibility::Collapsed);
+			Ui->Panels->SetVisibility(EVisibility::Collapsed);
+		}
 	}
+}
+
+void AIWPlayerController::NotifyEscape()
+{
+	if (AIWSession* Session = FindSession(GetWorld()))
+	{
+		if (Session->ConsumeEscape()) { return; }
+	}
+	if (Ui && Ui->Shell.IsValid()) { Ui->Shell->CloseTop(); }
+}
+
+void AIWPlayerController::NotifyGuide()
+{
+	if (Ui && Ui->Shell.IsValid()) { Ui->Shell->OpenGuide(); }
+}
+
+void AIWPlayerController::NotifyPerf()
+{
+	if (Ui && Ui->Shell.IsValid()) { Ui->Shell->TogglePerf(); }
+}
+
+void AIWPlayerController::NotifyRespawn()
+{
+	if (IsUiBlocking()) { return; }
+	if (AIWPawn* Walker = Cast<AIWPawn>(GetPawn()))
+	{
+		Walker->TeleportFeet(IWStart::FeetCm(), IWStart::Look());
+	}
+}
+
+bool AIWPlayerController::IsUiBlocking() const
+{
+	return Ui && Ui->Shell.IsValid() && Ui->Shell->BlocksGame();
 }

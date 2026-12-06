@@ -1,8 +1,11 @@
 #include "IWSession.h"
 
+#include "IWSessionPrivate.h"
+#include "IWDrive.h"
 #include "IdealWorld.h"
 #include "IWConv.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
 #include "IWMachineActor.h"
 #include "IWMachineBuild.h"
 #include "IWMaterials.h"
@@ -20,14 +23,6 @@
 #include "Components/LineBatchComponent.h"
 #include "PhysicsEngine/PhysicsConstraintComponent.h"
 #include "ProceduralMeshComponent.h"
-
-struct FSessionCore
-{
-	IW::BuildModel Model;
-	IW::Basis PlaceRotation;
-	IW::Color Brush;
-	IW::AimResult LastAim;
-};
 
 namespace
 {
@@ -47,7 +42,8 @@ namespace
 AIWSession::AIWSession()
 	: Core(new FSessionCore())
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 	Ghost = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Ghost"));
@@ -57,14 +53,23 @@ AIWSession::AIWSession()
 	Ghost->SetVisibility(false);
 	Marker = CreateDefaultSubobject<ULineBatchComponent>(TEXT("AimLines"));
 	Marker->SetupAttachment(Root);
-	Core->Model.OnChanged = [this]() { SyncVisuals(); };
+	Core->Model.OnChanged = [this]() { ++EditSerial; SyncVisuals(); };
 	RefreshLabels();
 }
 
 AIWSession::~AIWSession()
 {
+	IWDriveStop(Drive);
 	delete Core;
 	Core = nullptr;
+}
+
+void AIWSession::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bSpawned || !Drive) { return; }
+	APlayerController* Player = UGameplayStatics::GetPlayerController(this, 0);
+	IWDriveTick(Drive, DeltaSeconds, OccupiedSeat, Player);
 }
 
 void AIWSession::BeginPlay()
@@ -72,7 +77,7 @@ void AIWSession::BeginPlay()
 	Super::BeginPlay();
 	RefreshLabels();
 	SyncVisuals();
-	Say(TEXT("The grey pad is in front of you. Click it to place a block."));
+	Say(TEXT("Press 1 for Place, then click the grey pad. Press 1 again to put the tool away. F4 shows why a click did nothing."));
 }
 
 void AIWSession::RefreshLabels()
@@ -167,6 +172,9 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 	}
 	const IW::Vec3 Origin = IWConv::FromUE(CameraCm);
 	const IW::Vec3 Dir = IWConv::FromUEDir(Direction).Normalized();
+	Core->CamOrigin = Origin;
+	Core->CamDir = Dir;
+	if (Core->bScaling && Core->bPointer) { UpdateScale(); }
 	Core->LastAim = IW::Placement::Aim(Core->Model, Origin, Dir, 400.0);
 	if (!Core->LastAim.bHasTarget)
 	{
@@ -179,6 +187,7 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 				HoverLabel = TEXT("Outside the build grid. The grey pad ahead is where parts go.");
 			}
 		}
+		DrawEdit();
 		return;
 	}
 	bHaveAim = true;
@@ -193,9 +202,10 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 	{
 		HoverLabel = TEXT("Pad");
 	}
-	if (Tool != 1)
+	if (Tool != 1 || Core->bPasteArmed)
 	{
 		Ghost->SetVisibility(false);
+		DrawEdit();
 		return;
 	}
 
@@ -218,16 +228,11 @@ void AIWSession::Aim(const FVector& CameraCm, const FVector& Direction)
 	Ghost->SetVisibility(true);
 	const IW::Color Mark = bFits ? IW::Color(0.25f, 0.9f, 0.35f) : IW::Color(0.95f, 0.25f, 0.18f);
 	DrawBounds(Marker, IW::Records::BoundsOf(Draft), IWConv::ToLinear(Mark));
+	DrawEdit();
 }
 
-void AIWSession::PrimaryUse()
+void AIWSession::PlaceAtCursor()
 {
-	if (bSpawned) { return; }
-	if (Tool == 2)
-	{
-		DeleteHover();
-		return;
-	}
 	if (!bHaveAim)
 	{
 		Say(HoverLabel.IsEmpty() ? TEXT("Point at the grey build pad.") : HoverLabel);
@@ -261,12 +266,6 @@ void AIWSession::DeleteHover()
 	GhostKey.Reset();
 }
 
-void AIWSession::SetTool(int32 NewTool)
-{
-	Tool = NewTool == 2 ? 2 : 1;
-	GhostKey.Reset();
-	Say(Tool == 1 ? TEXT("Place.") : TEXT("Delete."));
-}
 
 void AIWSession::CyclePart(int32 Delta)
 {
@@ -319,14 +318,6 @@ void AIWSession::CycleMaterial(int32 Delta)
 	MaterialIndex = (MaterialIndex + Delta % Count + Count) % Count;
 	RefreshLabels();
 	GhostKey.Reset();
-}
-
-void AIWSession::Turn(int32 Axis)
-{
-	Core->PlaceRotation = IW::QuarterTurn(Axis) * Core->PlaceRotation;
-	GhostKey.Reset();
-	const TCHAR* Name = Axis == 0 ? TEXT("X") : (Axis == 1 ? TEXT("Y") : TEXT("Z"));
-	Say(FString::Printf(TEXT("Turned 90 degrees about %s."), Name));
 }
 
 void AIWSession::Undo()
@@ -422,6 +413,8 @@ int32 AIWSession::SpawnBodies()
 	{
 		CreateJoint(Plan, Index, Machines);
 	}
+	IWDriveStop(Drive);
+	Drive = IWDriveStart(Plan, Machines);
 	BodyCount = 0;
 	for (const AActor* Actor : Machines) { if (Actor) { ++BodyCount; } }
 	return (int32)Plan.Joints.size();
@@ -438,6 +431,8 @@ void AIWSession::ToggleSpawn()
 		Machines.Empty();
 		BodyCount = 0;
 		bSpawned = false;
+		OccupiedSeat = 0;
+		IWDriveStop(Drive);
 		SyncVisuals();
 		Say(TEXT("Back to build. The parts are where you left them."));
 		return;
@@ -460,7 +455,7 @@ void AIWSession::ToggleSpawn()
 		BodyCount, BodyCount == 1 ? TEXT("body") : TEXT("bodies"), MassKg));
 	if (Joints > 0)
 	{
-		Status += FString::Printf(TEXT(" %d joint%s can hinge, slide or flop; nothing drives them yet."),
+		Status += FString::Printf(TEXT(" %d joint%s. Motors, servos and pistons run. Sit in a seat for the keys."),
 			Joints, Joints == 1 ? TEXT("") : TEXT("s"));
 	}
 }
@@ -489,6 +484,39 @@ void AIWSession::QuickSave()
 bool AIWSession::ReadTextFile(const FString& Path, FString& Out) const
 {
 	return FFileHelper::LoadFileToString(Out, *Path) && !Out.IsEmpty();
+}
+
+bool AIWSession::FindSeat(const FVector& ChestCm, FVector& CushionCm, FRotator& Heading, int32& Uid) const
+{
+	if (!bSpawned) { return false; }
+	float Best = 250.0f;
+	bool bFound = false;
+	for (const AActor* Actor : Machines)
+	{
+		const AIWMachineActor* Machine = Cast<AIWMachineActor>(Actor);
+		if (Machine && Machine->NearestSeat(ChestCm, Best, CushionCm, Heading, Uid)) { bFound = true; }
+	}
+	return bFound;
+}
+
+bool AIWSession::FollowSeat(int32 Uid, FVector& CushionCm, FRotator& Heading, FVector& VelocityCm) const
+{
+	for (const AActor* Actor : Machines)
+	{
+		const AIWMachineActor* Machine = Cast<AIWMachineActor>(Actor);
+		if (Machine && Machine->FollowSeat(Uid, CushionCm, Heading, VelocityCm)) { return true; }
+	}
+	return false;
+}
+
+bool AIWSession::CameraForSeat(int32 SeatUid, FVector& EyeCm, FRotator& Look, float& Fov) const
+{
+	for (const AActor* Actor : Machines)
+	{
+		const AIWMachineActor* Machine = Cast<AIWMachineActor>(Actor);
+		if (Machine && Machine->CameraForSeat(SeatUid, EyeCm, Look, Fov)) { return true; }
+	}
+	return false;
 }
 
 void AIWSession::FrameBuild()

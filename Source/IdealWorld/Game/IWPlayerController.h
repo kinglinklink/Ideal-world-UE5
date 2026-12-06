@@ -27,13 +27,25 @@ public:
 
 	/** Where the build tool should look this frame. */
 	bool GetAimRay(FVector& Origin, FVector& Direction) const;
+	void NotifyEscape();
+	void NotifyGuide();
+	void NotifyPerf();
+	void NotifyRespawn();
+	void TogglePlaceDebug();
+	bool IsUiBlocking() const;
+
+	/** F4. Live reason the last click did or did not place. */
+	bool bPlaceDebug = false;
+	FString PlaceDebug;
 
 private:
 	void ApplyCursorMode();
 	void ShowPalette();
-	bool IsCursorOverUi() const;
+	bool IsCursorOverUi(FString* LeafType = nullptr) const;
+	void NotePlace(const FString& Reason);
 
 	void OnPrimary();
+	void OnPrimaryReleased();
 	void OnSecondaryPressed();
 	void OnSecondaryReleased();
 	void OnLookPressed();
