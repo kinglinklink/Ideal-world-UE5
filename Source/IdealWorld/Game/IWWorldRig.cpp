@@ -349,22 +349,44 @@ void AIWWorldRig::BuildIsland()
 		Colors[Index] = Land;
 	}
 
+	// The engine lit material ignores vertex colour, so sand, grass and rock
+	// are separate sections, each with its own tint.
+	TArray<int32> SandTris;
+	TArray<int32> GrassTris;
+	TArray<int32> RockTris;
+	for (int32 Index = 0; Index + 2 < Tris.Num(); Index += 3)
+	{
+		const int32 A = Tris[Index];
+		const int32 B = Tris[Index + 1];
+		const int32 C = Tris[Index + 2];
+		const float H = (Heights[A] + Heights[B] + Heights[C]) / 3.0f;
+		const float Slope = 1.0f - FMath::Clamp((Normals[A].Z + Normals[B].Z + Normals[C].Z) / 3.0f, 0.0f, 1.0f);
+		TArray<int32>* Dest = &GrassTris;
+		if (H < -1.5f) { Dest = &SandTris; }
+		else if (Slope > 0.45f || H > 90.0f) { Dest = &RockTris; }
+		Dest->Add(A);
+		Dest->Add(B);
+		Dest->Add(C);
+	}
+
 	Island->SetMobility(EComponentMobility::Static);
 	Island->bUseComplexAsSimpleCollision = true;
-	Island->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, UV, Colors, Tangents, true);
+	int32 Section = 0;
+	auto AddLand = [&](TArray<int32>& Indices, const FLinearColor& Color, float Roughness) {
+		if (Indices.Num() == 0) { return; }
+		Island->CreateMeshSection_LinearColor(Section, Verts, Indices, Normals, UV, Colors, Tangents, true);
+		if (UMaterialInstanceDynamic* Mat = IWSurface::Make(this, Color, Roughness, 0.0f, false))
+		{
+			Island->SetMaterial(Section, Mat);
+		}
+		++Section;
+	};
+	AddLand(GrassTris, FLinearColor(0.20f, 0.36f, 0.14f), 0.9f);
+	AddLand(SandTris, FLinearColor(0.62f, 0.54f, 0.36f), 0.95f);
+	AddLand(RockTris, FLinearColor(0.38f, 0.37f, 0.34f), 0.82f);
 	Island->SetCollisionProfileName(TEXT("BlockAll"));
 	Island->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Island->SetCastShadow(true);
-	if (UMaterialInterface* Land = IWSurface::Terrain())
-	{
-		if (UMaterialInstanceDynamic* Grass = UMaterialInstanceDynamic::Create(Land, this))
-		{
-			Grass->SetVectorParameterValue(TEXT("Color"), FLinearColor::White);
-			Grass->SetScalarParameterValue(TEXT("Roughness"), 0.88f);
-			Grass->SetScalarParameterValue(TEXT("Metallic"), 0.0f);
-			Island->SetMaterial(0, Grass);
-		}
-	}
 	IslandNote = FString::Printf(
 		TEXT("Press 1 to place. Island heights %.0f m to %.0f m. The pad is flat. Hills rise past it. The lake is behind the hangar."),
 		HeightMin, HeightMax);

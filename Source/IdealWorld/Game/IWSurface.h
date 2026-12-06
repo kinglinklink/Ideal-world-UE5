@@ -1,6 +1,6 @@
-// Lit surfaces for parts, the pad and the island. Built in the editor from
-// parameters (colour, roughness, metallic) so the project does not have to
-// ship an engine mannequin or a material asset.
+// Surfaces for parts, the pad, the island and the water. Parents are engine
+// materials loaded at runtime. UE 5.8 does not expose MaterialEditorOnlyData.h
+// to this module, so the material graph is not built in C++.
 
 #pragma once
 
@@ -12,18 +12,19 @@ class UObject;
 
 namespace IWSurface
 {
-	/** Opaque lit parent. Base colour is the Color parameter. */
+	/** Opaque lit parent. The Color parameter tints it. */
 	UMaterialInterface* Lit();
 
-	/** Opaque lit parent. Base colour is the mesh vertex colour. */
+	/** Same parent as Lit. Island sections each get their own colour. */
 	UMaterialInterface* Terrain();
 
-	/** Translucent lit parent for water and clear parts. */
+	/** Translucent when the engine has one, otherwise the opaque parent. */
 	UMaterialInterface* Water();
 
 	/**
-	 * A dynamic instance. Clear parts use the water parent.
-	 * Opacity is ignored on the opaque parents.
+	 * A dynamic instance. Clear parts ask for the water parent.
+	 * Roughness, metallic, opacity and specular apply only when the parent
+	 * actually has those parameters.
 	 */
 	UMaterialInstanceDynamic* Make(UObject* Outer, const FLinearColor& Color, float Roughness, float Metallic, bool bClear);
 }
