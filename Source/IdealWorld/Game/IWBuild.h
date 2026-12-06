@@ -7,7 +7,7 @@
 
 namespace IWBuild
 {
-	constexpr int Number = 4;
+	constexpr int Number = 5;
 	inline const TCHAR* Date() { return TEXT("2026-12-05"); }
 
 	/** "Ideal World UE5 - Build 2 (2026-12-05 abc1234)" */
