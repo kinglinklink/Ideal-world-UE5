@@ -135,3 +135,13 @@ The corner reads **Build 5.2**. Play starts with no tool panel. The bottom bar, 
 2. Press 1, click the grey pad. A block appears on a green ghost. If it does not, press F4. The yellow line says whether the click was eaten as UI, a menu was open, or the pad refused the part. Press F4 again to hide it.
 3. Press 3 and click the block. The Config panel appears and nothing else. Press 5. Config goes and Paint appears. Press 5 again. The screen is clean apart from the bottom bar.
 4. Press 7. Sub-assemblies opens. Esc closes it and does not pause. Esc again pauses.
+
+## Build 5.3 — island, sky, character
+
+The corner reads **Build 5.3**. The island was already in the previous build. The opening view looks along the pad, and that pad is a flat 64 m slab, so the ground in front of you is flat on purpose. The mesh past the pad was shaded as if every triangle faced straight up, with one flat colour, and auto exposure was off, so the hills disappeared into a white sky and the ground read as one teal plane.
+
+1. Press Play. The sky is blue with clouds, not a white band. The pad is grey concrete. The grid covers the pad only, and the lines fade at the edges. A status line names the height range (about -30 m to 220 m). If it instead says the height map did not load, the island mesh was skipped.
+2. Scroll the wheel out. The character is a person, not a white capsule. Walk. The legs swing. Scroll back in. The body hides.
+3. Look past the far side of the pad. The ground rises into grass, then rock. Turn around, past the hangar. The shore is sand and the lake is translucent water, not another grey slab.
+4. Press 1 and place a block. It takes the material’s colour, roughness and metal. Press Enter to spawn. The grid disappears.
+5. Sit in a seat and scroll out. The figure’s legs fold. Space stands you up.

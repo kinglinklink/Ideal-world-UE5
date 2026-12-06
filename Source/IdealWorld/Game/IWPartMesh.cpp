@@ -4,38 +4,21 @@
 #include "IWConv.h"
 #include "IWGeometry.h"
 #include "IWMaterials.h"
+#include "IWSurface.h"
 
-#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "ProceduralMeshComponent.h"
 
 namespace IWPartMesh
 {
-	static UMaterialInterface* BaseMaterial()
+	static void ApplySurface(UProceduralMeshComponent* Mesh, int32 SectionIndex, const FLinearColor& Color,
+		float Roughness, float Metallic, bool bClear)
 	{
-		static TWeakObjectPtr<UMaterialInterface> Cached;
-		if (!Cached.IsValid())
+		if (UMaterialInstanceDynamic* Instance = IWSurface::Make(Mesh, Color, Roughness, Metallic, bClear))
 		{
-			UMaterialInterface* Loaded = LoadObject<UMaterialInterface>(nullptr,
-				TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-			if (!Loaded)
-			{
-				UE_LOG(LogIdealWorld, Warning, TEXT("Engine BasicShapeMaterial is missing; parts will be the default grey."));
-			}
-			Cached = Loaded;
+			Mesh->SetMaterial(SectionIndex, Instance);
 		}
-		return Cached.Get();
-	}
-
-	static void ApplyColor(UProceduralMeshComponent* Mesh, int32 SectionIndex, const FLinearColor& Color)
-	{
-		UMaterialInterface* Base = BaseMaterial();
-		if (!Base) { return; }
-		UMaterialInstanceDynamic* Instance = UMaterialInstanceDynamic::Create(Base, Mesh);
-		Instance->SetVectorParameterValue(TEXT("Color"), Color);
-		Instance->SetVectorParameterValue(TEXT("BaseColor"), Color);
-		Mesh->SetMaterial(SectionIndex, Instance);
 	}
 
 	static void AddTriangle(TArray<FVector>& Verts, TArray<int32>& Indices, TArray<FVector>& Normals,
@@ -98,6 +81,7 @@ namespace IWPartMesh
 		const IW::MeshData& Shape = IW::Geometry::UnitMesh(Record.Type, Options);
 		const IW::Vec3 SizeM = IW::Units::ToMetres(Record.Size);
 		const IW::Vec3 Center = Record.Pos.ToVec() * IW::Units::Unit;
+		const IW::MaterialInfo& Surface = IW::Materials::Info(Record.Material);
 		const IW::Color BodyColor = ColorOverride ? *ColorOverride : Record.PartColor;
 		const FLinearColor BodyLinear = IWConv::ToLinear(BodyColor);
 		const FLinearColor DetailLinear = IWConv::ToLinear(ColorOverride ? *ColorOverride : Shape.DetailColor);
@@ -125,7 +109,8 @@ namespace IWPartMesh
 			TArray<FLinearColor>& C, const FLinearColor& Color) {
 			if (V.Num() == 0) { return; }
 			Mesh->CreateMeshSection_LinearColor(Section, V, I, N, UV, C, NoTangents, false);
-			ApplyColor(Mesh, Section, Color);
+			const bool bGhost = ColorOverride != nullptr;
+			ApplySurface(Mesh, Section, Color, bGhost ? 0.45f : Surface.Roughness, bGhost ? 0.0f : Surface.Metallic, !bGhost && Surface.Clear);
 			++Section;
 		};
 		Push(BodyV, BodyI, BodyN, BodyUV, BodyC, BodyLinear);

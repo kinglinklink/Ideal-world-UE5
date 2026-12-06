@@ -152,6 +152,11 @@ void SIWShell::ApplyDisplay() const
 	Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
 	Levels.SetFromSingleQualityLevel(bShadows ? 2 : 1);
 	Scalability::SetQualityLevels(Levels);
+	// Scalability must not turn the software Lumen path back off.
+	Set(TEXT("r.DynamicGlobalIlluminationMethod"), 1.0f);
+	Set(TEXT("r.ReflectionMethod"), 1.0f);
+	Set(TEXT("r.Shadow.Virtual.Enable"), bShadows ? 1.0f : 0.0f);
+	Set(TEXT("r.Lumen.HardwareRayTracing"), 0.0f);
 }
 
 void SIWShell::LoadPrefs()
