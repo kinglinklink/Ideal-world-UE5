@@ -3,6 +3,7 @@
 #include "IWConv.h"
 #include "IWMachineActor.h"
 #include "IWParts.h"
+#include "ProceduralMeshComponent.h"
 #include "IWSpawnPlan.h"
 #include "IWUnits.h"
 
