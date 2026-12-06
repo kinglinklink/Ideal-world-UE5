@@ -236,7 +236,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 | --- | --- |
 | **1 (done, then fixed)** | You start on the Wild Horse Island apron, hangar behind you, build pad in front. Cursor stays visible. Left-click places, right-click deletes, the ghost shows valid and invalid. Enter spawns rigid bodies. |
 | **2 (this branch)** | Catalogue matches Godot: 94 parts and 32 materials. The nine new parts and two materials can be placed and spawned. Climbing, the camera view, controller signals, reload gates and seekers do their jobs in later builds. The HUD reads `Ideal World UE5 - Build N`. Bump `IWBuild::Number` when cutting the next one. |
-| **3** | The rest of build mode: paint, config (size and settings and links), transform, copy and paste, grab, scale, sub-assemblies, a save list that can open any file in `saves/`. |
+| **3 (this branch)** | Paint, config (size, settings, links), transform, copy and paste, grab, scale, sub-assemblies, and a save list. Keys 1–7 and F8. |
 | **4** | Sit in a seat, stand, camera part, ladder climb, and push a body with a force instead of the physics engine. Third person already zooms. |
 | **5** | Machines do their jobs: motors, servos, hinges with limits, pistons, wheels, gears with the slip correction, springs, clutches, brakes. A gearbox on the pad spins at the ratio you asked for. |
 | **6** | Aero panels, body drag, propellers, lift gas, centre of mass and centre of lift. A wing and a thruster leave the ground and can stall. |

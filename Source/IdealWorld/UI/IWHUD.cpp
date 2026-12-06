@@ -45,7 +45,17 @@ void AIWHUD::DrawHUD()
 		Line(TEXT("Waiting for the build session."), Dim, Small);
 		return;
 	}
-	Line(Session->bSpawned ? TEXT("Spawned") : (Session->Tool == 2 ? TEXT("Tool: Delete") : TEXT("Tool: Place")), White, Font);
+	const TCHAR* Tool = TEXT("Place");
+	switch (Session->Tool)
+	{
+	case 2: Tool = TEXT("Delete"); break;
+	case 3: Tool = TEXT("Config"); break;
+	case 4: Tool = TEXT("Transform"); break;
+	case 5: Tool = TEXT("Paint"); break;
+	case 6: Tool = TEXT("Scale"); break;
+	default: break;
+	}
+	Line(Session->bSpawned ? TEXT("Spawned") : FString::Printf(TEXT("Tool: %s"), Tool), White, Font);
 	if (!Session->bSpawned)
 	{
 		Line(Session->PartLabel, White, Small);
@@ -62,10 +72,10 @@ void AIWHUD::DrawHUD()
 	DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.55f), 16.0f, HelpTop, 1100.0f, 76.0f);
 	const TCHAR* Help = Session->bSpawned
 		? TEXT("WASD move    Shift run    Space jump    drag right mouse to look    wheel zoom    Enter back to build")
-		: TEXT("Left-click the pad to place    right-click deletes (drag it to look)    middle mouse looks");
+		: TEXT("1 Place  2 Delete  3 Config  4 Transform  5 Paint  6 Scale  7 sub-assemblies  F8 saves");
 	DrawText(Help, Dim, 28.0f, HelpTop + 6.0f, Small, 1.0f, false);
-	DrawText(TEXT("Bottom bar: part    left list: material    R T Y turn    Ctrl+Z undo    Enter spawn    wheel zoom"),
+	DrawText(TEXT("R T Y turn    arrows move a selection    G grab    Ctrl+C/X/V copy    Ctrl+Z undo    Enter spawn"),
 		Dim, 28.0f, HelpTop + 26.0f, Small, 1.0f, false);
-	DrawText(TEXT("Green ghost fits. Red ghost does not. Lines on the pad are 1 m; parts snap to 0.25 m."),
+	DrawText(TEXT("Paint uses the material on the left. Config is the panel on the right. Green fits, red does not."),
 		Dim, 28.0f, HelpTop + 46.0f, Small, 1.0f, false);
 }
