@@ -77,7 +77,7 @@ void AIWSession::BeginPlay()
 	Super::BeginPlay();
 	RefreshLabels();
 	SyncVisuals();
-	Say(TEXT("The grey pad is in front of you. Click it to place a block."));
+	Say(TEXT("Press 1 for Place, then click the grey pad. Press 1 again to put the tool away. F4 shows why a click did nothing."));
 }
 
 void AIWSession::RefreshLabels()

@@ -3,6 +3,7 @@
 #include "IWBuild.h"
 #include "IWGameMode.h"
 #include "IWPawn.h"
+#include "IWPlayerController.h"
 #include "IWSession.h"
 
 #include "Engine/Canvas.h"
@@ -38,29 +39,26 @@ void AIWHUD::DrawHUD()
 	const float Fps = Dt > 0.0001f ? 1.0f / Dt : 0.0f;
 
 	float Y = 18.0f;
-	auto Line = [&](const FString& Text, const FLinearColor& Color) {
-		DrawText(Text, Color, 22.0f, Y, Small, 1.0f, false);
-		Y += 16.0f;
-	};
-	if (Session && Session->bSpawned)
+	if (const AIWPlayerController* Owned = Cast<AIWPlayerController>(GetOwningPlayerController()))
 	{
-		Line(TEXT("WASD walks until you sit.  E sit.  Space stand.  Wheel zoom.  Right mouse look."), Muted);
-		Line(TEXT("Keys on the build work only while you are seated."), Muted);
-		if (Session->OccupiedSeat != 0)
+		if (Owned->bPlaceDebug && !Owned->PlaceDebug.IsEmpty())
 		{
-			Line(TEXT("Space to stand up"), Yellow);
+			DrawText(Owned->PlaceDebug, Yellow, 22.0f, Y, Small, 1.0f, false);
+			Y += 18.0f;
+			const FString ToolLine = Session
+				? FString::Printf(TEXT("Tool %d    %s"), Session->Tool, *Session->HoverLabel)
+				: TEXT("No session");
+			DrawText(ToolLine, Muted, 22.0f, Y, Small, 1.0f, false);
+			Y += 18.0f;
 		}
 	}
-	else
+	if (Session && Session->bSpawned && Session->OccupiedSeat != 0)
 	{
-		Line(TEXT("WASD walk    Shift run    Space jump    E sit once spawned    Wheel zoom    Right mouse look"), Muted);
-		Line(TEXT("1 Place   2 Delete   3 Config   4 Transform   5 Paint   6 Scale    again puts the tool away"), Muted);
-		Line(TEXT("7 sub-assemblies    G grab    R T Y turn    Enter spawn    Esc pause    F1 guide    F3 performance"), Muted);
+		DrawText(TEXT("Space to stand up"), Yellow, 22.0f, Y, Small, 1.0f, false);
 	}
-	if (Session && !Session->Status.IsEmpty())
+	else if (Session && !Session->Status.IsEmpty() && !Session->bSpawned)
 	{
-		Y += 4.0f;
-		Line(Session->Status, Yellow);
+		DrawText(Session->Status, Yellow, 22.0f, Y, Small, 1.0f, false);
 	}
 
 	const FString Rows[] = {

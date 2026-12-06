@@ -125,4 +125,13 @@ The pictures are `docs/reference/menus-and-screens-build39.pdf`. The panels sit 
 6. Press 1 again. The tool goes away and the parts list closes. Press 5. Paint is a list of the 32 materials with a colour chip. Press 3, click a part. Config shows red, green and blue size buttons, Copy config, Paste config, settings and signals. Press 4. Transform lists Move X/Y/Z, Turn, Copy, Cut, Paste, Delete and Select all. Press 6. Scale is the instruction panel. Press 2. Delete says to click a part.
 7. Press 7. Sub-assemblies opens in the middle, with a name box and Close. Press Esc. It closes and the game does not pause. Press Esc again. Pause opens in the middle: Resume, Parts guide, Settings, Back to the build pad, Take the build to a runway, Switch save slot, Title screen, Quit game. Resume or Esc returns to the game.
 8. F1 opens the guide over the game. Esc closes it. F3 toggles the performance box in the top-right: fps, frame time, part count, body count. F3 again hides it.
-9. P, or Respawn on the top bar, puts you back on the apron.
+9. P puts you back on the apron.
+
+## Build 5.2 — placement
+
+The corner reads **Build 5.2**. Play starts with no tool panel. The bottom bar, the corner readouts and the build line are the whole interface.
+
+1. Press 1. The category tabs and the parts list appear. Press 1 again. They go away.
+2. Press 1, click the grey pad. A block appears on a green ghost. If it does not, press F4. The yellow line says whether the click was eaten as UI, a menu was open, or the pad refused the part. Press F4 again to hide it.
+3. Press 3 and click the block. The Config panel appears and nothing else. Press 5. Config goes and Paint appears. Press 5 again. The screen is clean apart from the bottom bar.
+4. Press 7. Sub-assemblies opens. Esc closes it and does not pause. Esc again pauses.

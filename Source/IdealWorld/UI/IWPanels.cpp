@@ -34,7 +34,11 @@ void SIWPanels::Construct(const FArguments& InArgs, AIWSession* InSession)
 {
 	(void)InArgs;
 	Session = InSession;
-	ChildSlot[SAssignNew(Host, SOverlay)];
+	ChildSlot
+	[
+		SAssignNew(Host, SOverlay)
+		.Visibility(EVisibility::SelfHitTestInvisible)
+	];
 	SetVisibility(EVisibility::SelfHitTestInvisible);
 	RegisterActiveTimer(0.1f, FWidgetActiveTimerDelegate::CreateLambda([this](double, float)
 	{

@@ -86,7 +86,7 @@ public:
 	bool CameraForSeat(int32 SeatUid, FVector& EyeCm, FRotator& Look, float& Fov) const;
 	void Say(const FString& Text);
 
-	int32 Tool = 1;
+	int32 Tool = 0;
 	/** The seat the player is sitting in, or 0. Key inputs read this. */
 	int32 OccupiedSeat = 0;
 	int32 EditSerial = 0;
