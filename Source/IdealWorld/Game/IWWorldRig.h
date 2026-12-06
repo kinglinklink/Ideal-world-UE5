@@ -11,6 +11,7 @@ class UProceduralMeshComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
+class UVolumetricCloudComponent;
 
 /**
  * Wild Horse Island around the build pad: a slice of the baked height map,
@@ -25,11 +26,14 @@ class IDEALWORLD_API AIWWorldRig : public AActor
 public:
 	AIWWorldRig();
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 private:
 	void RecaptureSky();
 	void BuildIsland();
 	void BuildHangar();
+	void DrawGrid();
+	void ReportIsland();
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Ground;
@@ -59,7 +63,12 @@ private:
 	TObjectPtr<UExponentialHeightFogComponent> Fog;
 
 	UPROPERTY()
+	TObjectPtr<UVolumetricCloudComponent> Clouds;
+
+	UPROPERTY()
 	TObjectPtr<ULineBatchComponent> Grid;
 
 	FTimerHandle SkyTimer;
+	FString IslandNote;
+	bool bGridDrawn = false;
 };

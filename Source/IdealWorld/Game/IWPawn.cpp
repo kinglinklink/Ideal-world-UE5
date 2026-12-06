@@ -1,5 +1,6 @@
 #include "IWPawn.h"
 
+#include "IdealWorld.h"
 #include "IWGameMode.h"
 #include "IWPlayerController.h"
 #include "IWMachineActor.h"
@@ -8,15 +9,20 @@
 
 #include "Framework/Application/SlateApplication.h"
 
+#include "IWSurface.h"
+
+#include "Animation/AnimSequence.h"
+
+#include <initializer_list>
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/SpringArmComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -60,26 +66,158 @@ AIWPawn::AIWPawn()
 	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	BodyMesh->SetupAttachment(Capsule);
 	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	BodyMesh->SetCastShadow(true);
-	BodyMesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.8f));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (Cylinder.Succeeded()) { BodyMesh->SetStaticMesh(Cylinder.Object); }
+	BodyMesh->SetCastShadow(false);
+
+	Skel = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Manny"));
+	Skel->SetupAttachment(BodyMesh);
+	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Skel->SetCastShadow(true);
+	Skel->SetVisibility(false);
+	// Capsule centre is 90 cm above the feet. Manny's mesh origin is the feet.
+	Skel->SetRelativeLocation(FVector(0.0f, 0.0f, -90.0f));
+	Skel->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
 }
 
 void AIWPawn::BeginPlay()
 {
 	Super::BeginPlay();
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
-	{
-		if (UMaterialInstanceDynamic* Skin = UMaterialInstanceDynamic::Create(Base, this))
-		{
-			Skin->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.25f, 0.38f, 0.62f));
-			BodyMesh->SetMaterial(0, Skin);
-		}
-	}
+	TryManny();
+	if (!bUseManny) { BuildFigure(); }
 	FindSession();
 	// Possess may have happened against a Player Start. The apron still wins.
 	TeleportFeet(IWStart::FeetCm(), IWStart::Look());
+}
+
+void AIWPawn::TryManny()
+{
+	bUseManny = false;
+	if (!Skel) { return; }
+	const TCHAR* Meshes[] = {
+		TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
+		TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"),
+		TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny"),
+		TEXT("/Engine/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"),
+	};
+	USkeletalMesh* Mesh = nullptr;
+	for (const TCHAR* Path : Meshes)
+	{
+		Mesh = LoadObject<USkeletalMesh>(nullptr, Path);
+		if (Mesh)
+		{
+			UE_LOG(LogIdealWorld, Display, TEXT("Character mesh: %s"), Path);
+			break;
+		}
+	}
+	auto FindAnim = [](std::initializer_list<const TCHAR*> Paths) -> UAnimSequence* {
+		for (const TCHAR* Path : Paths)
+		{
+			if (UAnimSequence* Anim = LoadObject<UAnimSequence>(nullptr, Path))
+			{
+				UE_LOG(LogIdealWorld, Display, TEXT("Character anim: %s"), Path);
+				return Anim;
+			}
+		}
+		return nullptr;
+	};
+	IdleAnim = FindAnim({
+		TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Idle/M_Neutral_Idle.M_Neutral_Idle"),
+		TEXT("/Game/Characters/Mannequins/Anims/Manny/MM_Idle.MM_Idle"),
+	});
+	WalkAnim = FindAnim({
+		TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Walk/MF_Unarmed_Walk_Fwd.MF_Unarmed_Walk_Fwd"),
+		TEXT("/Game/Characters/Mannequins/Anims/Manny/MM_Walk_Fwd.MM_Walk_Fwd"),
+	});
+	SitAnim = FindAnim({
+		TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Sit/M_Sit.M_Sit"),
+	});
+	// A mesh with no walk clip stands in a T-pose. The built figure walks and sits.
+	if (!Mesh || !IdleAnim || !WalkAnim)
+	{
+		UE_LOG(LogIdealWorld, Display, TEXT("Manny is not in this project or in Engine content. Using the built figure."));
+		Skel->SetVisibility(false);
+		return;
+	}
+	Skel->SetSkinnedAssetAndUpdate(Mesh);
+	Skel->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	bUseManny = true;
+}
+
+void AIWPawn::BuildFigure()
+{
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (!Cylinder || !BodyMesh) { return; }
+	const FLinearColor Skin(0.72f, 0.56f, 0.44f);
+	const FLinearColor Shirt(0.20f, 0.32f, 0.48f);
+	const FLinearColor Pants(0.10f, 0.12f, 0.15f);
+	const FLinearColor Shoe(0.06f, 0.06f, 0.07f);
+	auto Add = [&](UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, float Rough) {
+		UStaticMeshComponent* Limb = NewObject<UStaticMeshComponent>(this);
+		Limb->SetStaticMesh(Shape);
+		Limb->SetupAttachment(BodyMesh);
+		Limb->RegisterComponent();
+		Limb->SetRelativeLocation(Loc);
+		Limb->SetRelativeScale3D(Scale);
+		Limb->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Limb->SetCastShadow(true);
+		if (UMaterialInstanceDynamic* Mat = IWSurface::Make(this, Color, Rough, 0.0f, false))
+		{
+			Limb->SetMaterial(0, Mat);
+		}
+		Limbs.Add(Limb);
+	};
+	Add(Cylinder, FVector(0.0f, 0.0f, 8.0f), FVector(0.36f, 0.22f, 0.52f), Shirt, 0.75f);
+	Add(Sphere ? Sphere : Cylinder, FVector(4.0f, 0.0f, 48.0f), FVector(0.20f, 0.20f, 0.22f), Skin, 0.55f);
+	Add(Cylinder, FVector(0.0f, -10.0f, -28.0f), FVector(0.14f, 0.14f, 0.42f), Pants, 0.8f);
+	Add(Cylinder, FVector(0.0f, 10.0f, -28.0f), FVector(0.14f, 0.14f, 0.42f), Pants, 0.8f);
+	Add(Cylinder, FVector(0.0f, -10.0f, -64.0f), FVector(0.12f, 0.12f, 0.36f), Pants, 0.8f);
+	Add(Cylinder, FVector(0.0f, 10.0f, -64.0f), FVector(0.12f, 0.12f, 0.36f), Pants, 0.8f);
+	Add(Cylinder, FVector(0.0f, -24.0f, 16.0f), FVector(0.10f, 0.10f, 0.32f), Shirt, 0.75f);
+	Add(Cylinder, FVector(0.0f, 24.0f, 16.0f), FVector(0.10f, 0.10f, 0.32f), Shirt, 0.75f);
+	Add(Cylinder, FVector(0.0f, -24.0f, -12.0f), FVector(0.09f, 0.09f, 0.28f), Skin, 0.55f);
+	Add(Cylinder, FVector(0.0f, 24.0f, -12.0f), FVector(0.09f, 0.09f, 0.28f), Skin, 0.55f);
+	Add(Cylinder, FVector(2.0f, -10.0f, -84.0f), FVector(0.12f, 0.16f, 0.08f), Shoe, 0.6f);
+	Add(Cylinder, FVector(2.0f, 10.0f, -84.0f), FVector(0.12f, 0.16f, 0.08f), Shoe, 0.6f);
+}
+
+void AIWPawn::PoseFigure(float DeltaSeconds)
+{
+	const bool bShow = Arm && Arm->TargetArmLength > 50.0f && !bCameraView;
+	if (bUseManny && Skel)
+	{
+		Skel->SetVisibility(bShow);
+		UAnimSequence* Want = IdleAnim;
+		if (bSeated && SitAnim) { Want = SitAnim; }
+		else if (!bSeated && Velocity.Size() > 40.0f && WalkAnim) { Want = WalkAnim; }
+		if (Want && Want != Playing)
+		{
+			Playing = Want;
+			Skel->PlayAnimation(Want, true);
+		}
+		return;
+	}
+	if (Skel) { Skel->SetVisibility(false); }
+	for (UStaticMeshComponent* Limb : Limbs)
+	{
+		if (Limb) { Limb->SetVisibility(bShow); }
+	}
+	if (!bShow || Limbs.Num() < 10) { return; }
+	if (!bSeated && Velocity.Size() > 30.0f)
+	{
+		WalkPhase += DeltaSeconds * FMath::Clamp(Velocity.Size() * 0.015f, 2.0f, 9.0f);
+	}
+	const float Swing = bSeated ? 0.0f : FMath::Sin(WalkPhase) * 32.0f;
+	auto Pitch = [](UStaticMeshComponent* Limb, float Degrees) {
+		if (Limb) { Limb->SetRelativeRotation(FRotator(Degrees, 0.0f, 0.0f)); }
+	};
+	Pitch(Limbs[2], bSeated ? -72.0f : Swing);
+	Pitch(Limbs[3], bSeated ? -72.0f : -Swing);
+	Pitch(Limbs[4], bSeated ? 85.0f : FMath::Clamp(-Swing, 0.0f, 45.0f));
+	Pitch(Limbs[5], bSeated ? 85.0f : FMath::Clamp(Swing, 0.0f, 45.0f));
+	Pitch(Limbs[6], bSeated ? 18.0f : -Swing * 0.6f);
+	Pitch(Limbs[7], bSeated ? 18.0f : Swing * 0.6f);
+	Pitch(Limbs[8], bSeated ? -25.0f : 0.0f);
+	Pitch(Limbs[9], bSeated ? -25.0f : 0.0f);
 }
 
 void AIWPawn::PossessedBy(AController* NewController)
@@ -128,8 +266,8 @@ void AIWPawn::Look(float DeltaSeconds)
 	if (BodyMesh)
 	{
 		BodyMesh->SetWorldRotation(FRotator(0.0f, Rot.Yaw, 0.0f));
-		BodyMesh->SetVisibility(Arm->TargetArmLength > 50.0f);
 	}
+	PoseFigure(DeltaSeconds);
 	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))
 	{
 		Arm->TargetArmLength = FMath::Max(0.0f, Arm->TargetArmLength - 200.0f);
