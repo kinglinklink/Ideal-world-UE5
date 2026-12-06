@@ -1,6 +1,7 @@
 #include "IWPlayerController.h"
 
 #include "IWGameMode.h"
+#include "IdealWorld.h"
 #include "IWMenus.h"
 #include "IWPalette.h"
 #include "IWPanels.h"
@@ -119,6 +120,7 @@ void AIWPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AIWPlayerController::NotifyEscape);
 	InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AIWPlayerController::NotifyGuide);
 	InputComponent->BindKey(EKeys::F3, IE_Pressed, this, &AIWPlayerController::NotifyPerf);
+	InputComponent->BindKey(EKeys::F4, IE_Pressed, this, &AIWPlayerController::TogglePlaceDebug);
 	InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AIWPlayerController::NotifyRespawn);
 }
 
@@ -130,13 +132,34 @@ static AIWSession* FindSession(const UWorld* World)
 
 void AIWPlayerController::OnPrimary()
 {
-	if (bLooking || IsUiBlocking() || IsCursorOverUi()) { return; }
-	if (AIWSession* Session = FindSession(GetWorld()))
+	AIWSession* Session = FindSession(GetWorld());
+	if (bLooking)
+	{
+		NotePlace(TEXT("click ignored: right or middle mouse is looking"));
+		return;
+	}
+	if (IsUiBlocking())
+	{
+		NotePlace(TEXT("click ignored: a menu is open"));
+		return;
+	}
+	FString Leaf;
+	if (IsCursorOverUi(&Leaf))
+	{
+		NotePlace(FString::Printf(TEXT("click ignored: cursor on a button (%s)"), *Leaf));
+		return;
+	}
+	if (Session)
 	{
 		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
 		const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
 		Session->SetPointer(true, bShift, bAlt);
 		Session->PrimaryUse();
+		NotePlace(FString::Printf(TEXT("click reached tool %d. %s"), Session->Tool, *Session->Status));
+	}
+	else
+	{
+		NotePlace(TEXT("click ignored: no build session"));
 	}
 }
 
@@ -161,7 +184,7 @@ void AIWPlayerController::OnSecondaryReleased()
 	const bool bClick = LookTravel < 8.0f;
 	bLooking = false;
 	ApplyCursorMode();
-	if (bClick && !IsCursorOverUi())
+	if (bClick && !IsUiBlocking() && !IsCursorOverUi())
 	{
 		if (AIWSession* Session = FindSession(GetWorld())) { Session->DeleteHover(); }
 	}
@@ -194,7 +217,7 @@ void AIWPlayerController::PlayerTick(float DeltaTime)
 	{
 		const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
 		const bool bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
-		const bool bDown = IsInputKeyDown(EKeys::LeftMouseButton) && !bLooking && !IsCursorOverUi();
+		const bool bDown = IsInputKeyDown(EKeys::LeftMouseButton) && !bLooking && !IsUiBlocking() && !IsCursorOverUi();
 		Session->SetPointer(bDown, bShift, bAlt);
 	}
 	if (bLooking && !IsInputKeyDown(EKeys::RightMouseButton) && !IsInputKeyDown(EKeys::MiddleMouseButton))
@@ -234,18 +257,46 @@ bool AIWPlayerController::GetAimRay(FVector& Origin, FVector& Direction) const
 	return false;
 }
 
-bool AIWPlayerController::IsCursorOverUi() const
+bool AIWPlayerController::IsCursorOverUi(FString* LeafType) const
 {
-	if (!Ui || !Ui->Palette.IsValid() || !FSlateApplication::IsInitialized()) { return false; }
+	if (LeafType) { LeafType->Reset(); }
+	if (!FSlateApplication::IsInitialized()) { return false; }
 	FSlateApplication& App = FSlateApplication::Get();
+	// The game viewport is itself a Slate window. A full-screen overlay that
+	// does not accept clicks must not count, or every click looks like UI.
 	const FWidgetPath Path = App.LocateWindowUnderMouse(App.GetCursorPos(), App.GetInteractiveTopLevelWindows());
-	if (!Path.IsValid()) { return false; }
+	if (!Path.IsValid() || Path.Widgets.Num() == 0) { return false; }
+	const TSharedRef<SWidget> Leaf = Path.Widgets.Last().Widget;
+	const FString Type = Leaf->GetTypeAsString();
+	if (LeafType) { *LeafType = Type; }
+	if (!Leaf->GetVisibility().IsHitTestVisible()) { return false; }
+	if (Type.Contains(TEXT("Viewport")) || Type.Contains(TEXT("GameLayer")) || Type == TEXT("SOverlay"))
+	{
+		return false;
+	}
+	if (!Ui) { return false; }
 	for (int32 Index = 0; Index < Path.Widgets.Num(); ++Index)
 	{
 		const TSharedRef<SWidget> Widget = Path.Widgets[Index].Widget;
 		if (Widget == Ui->Palette || Widget == Ui->Panels || Widget == Ui->Shell) { return true; }
 	}
 	return false;
+}
+
+void AIWPlayerController::NotePlace(const FString& Reason)
+{
+	PlaceDebug = Reason;
+	if (bPlaceDebug)
+	{
+		UE_LOG(LogIdealWorld, Display, TEXT("Place: %s"), *Reason);
+	}
+}
+
+void AIWPlayerController::TogglePlaceDebug()
+{
+	bPlaceDebug = !bPlaceDebug;
+	if (!bPlaceDebug) { PlaceDebug.Reset(); }
+	else { NotePlace(TEXT("place debug on. Click the pad.")); }
 }
 
 void AIWPlayerController::ShowPalette()

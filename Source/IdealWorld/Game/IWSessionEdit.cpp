@@ -115,7 +115,11 @@ void AIWSession::SetTool(int32 NewTool)
 void AIWSession::PrimaryUse()
 {
 	if (bSpawned || !Core) { return; }
-	if (Tool == 0 && !Core->bPasteArmed) { return; }
+	if (Tool == 0 && !Core->bPasteArmed)
+	{
+		Say(TEXT("No tool is on. Press 1 to place."));
+		return;
+	}
 	if (Core->bPasteArmed)
 	{
 		Paste(false);

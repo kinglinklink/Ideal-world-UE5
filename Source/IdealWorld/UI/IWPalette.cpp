@@ -61,7 +61,14 @@ void SIWPalette::Construct(const FArguments& InArgs, AIWSession* InSession)
 
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(16, 0, 0, 88)
 		[
-			SNew(SBorder).BorderImage(IWUi::PanelBrush()).Padding(8)[Tabs]
+			SNew(SBox).Visibility_Lambda([this]()
+			{
+				const AIWSession* Live = Session.Get();
+				return Live && Live->Tool == 1 ? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			[
+				SNew(SBorder).BorderImage(IWUi::PanelBrush()).Padding(8)[Tabs]
+			]
 		]
 
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(148, 80, 0, 80)

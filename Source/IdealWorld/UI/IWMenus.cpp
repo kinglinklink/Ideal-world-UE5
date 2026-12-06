@@ -66,7 +66,11 @@ void SIWShell::Construct(const FArguments& InArgs, AIWPlayerController* InOwner)
 	LoadSlots();
 	ApplyDisplay();
 	SetCanTick(true);
-	ChildSlot[SAssignNew(Host, SOverlay)];
+	ChildSlot
+	[
+		SAssignNew(Host, SOverlay)
+		.Visibility(EVisibility::SelfHitTestInvisible)
+	];
 	OpenTitle();
 }
 
@@ -248,7 +252,9 @@ void SIWShell::Rebuild()
 			[IWUi::Label(Text, 12, false, IWUi::Ink())]
 		];
 	};
-	if (Screen == 0 || Screen == 4 || Screen == 5)
+	// The top bar is not part of the play view. It only rides along with a
+	// window that is already open. Play is the bottom tool bar and the HUD.
+	if (Screen == 4 || Screen == 5)
 	{
 		BarButton(TEXT("Respawn (P)"), [this]() {
 			if (AIWPawn* Pawn = Owner.IsValid() ? Cast<AIWPawn>(Owner->GetPawn()) : nullptr)
