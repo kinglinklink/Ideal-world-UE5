@@ -32,6 +32,8 @@ namespace IW
 				std::vector<MaterialInfo> L;
 				L.push_back(Make("foam", "Foam", 50, 0.5, 4, Color(0.93f, 0.90f, 0.78f), 0.0f, 0.95f, 1));
 				L.push_back(Make("balsa", "Balsa", 150, 0.4, 8, Color(0.87f, 0.76f, 0.58f), 0.0f, 0.9f, 10));
+				// Light for a metal: a part is solid all through, so this stands for the alloy's hollow structure.
+				L.push_back(Make("cobalt_titanium", "Cobalt-titanium alloy", 220, 0.5, 300, Color(0.36f, 0.38f, 0.42f), 0.85f, 0.3f, 6000));
 				L.push_back(Make("cork", "Cork", 240, 0.7, 5, Color(0.70f, 0.55f, 0.38f), 0.0f, 0.95f, 2));
 				L.push_back(Make("wood", "Wood", 600, 0.4, 10, Color(0.62f, 0.44f, 0.27f), 0.0f, 0.85f, 40));
 				L.push_back(Make("oak", "Oak", 750, 0.45, 11, Color(0.50f, 0.34f, 0.20f), 0.0f, 0.8f, 50));
@@ -57,6 +59,7 @@ namespace IW
 				L.push_back(Make("copper", "Copper", 8960, 0.5, 6, Color(0.80f, 0.47f, 0.30f), 0.9f, 0.3f, 210));
 				L.push_back(Make("silver", "Silver", 10490, 0.45, 3, Color(0.88f, 0.88f, 0.90f), 0.95f, 0.2f, 140));
 				L.push_back(Make("lead", "Lead", 11340, 0.5, 1, Color(0.36f, 0.37f, 0.42f), 0.7f, 0.6f, 15));
+				L.push_back(Make("depleted_uranium", "Depleted uranium", 19050, 0.45, 9, Color(0.30f, 0.32f, 0.30f), 0.8f, 0.5f, 850));
 				L.push_back(Make("tungsten", "Tungsten", 19250, 0.4, 8, Color(0.40f, 0.41f, 0.43f), 0.85f, 0.45f, 980));
 				L.push_back(Make("gold", "Gold", 19300, 0.45, 1, Color(0.95f, 0.77f, 0.25f), 1.0f, 0.2f, 120));
 				// Not a real material: an ideal surface for experiments. Nothing grips

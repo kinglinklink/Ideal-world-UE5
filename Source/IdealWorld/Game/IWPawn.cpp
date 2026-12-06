@@ -75,10 +75,14 @@ void AIWPawn::BeginPlay()
 		}
 	}
 	FindSession();
-	if (AController* Owned = GetController())
-	{
-		Owned->SetControlRotation(IWStart::Look());
-	}
+	// Possess may have happened against a Player Start. The apron still wins.
+	TeleportFeet(IWStart::FeetCm(), IWStart::Look());
+}
+
+void AIWPawn::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	TeleportFeet(IWStart::FeetCm(), IWStart::Look());
 }
 
 void AIWPawn::FindSession()

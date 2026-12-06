@@ -168,10 +168,12 @@ namespace
 		IImageWrapperModule& Images = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
 		const TSharedPtr<IImageWrapper> Wrapper = Images.CreateImageWrapper(EImageFormat::PNG);
 		if (!Wrapper.IsValid() || !Wrapper->SetCompressed(File.GetData(), File.Num())) { return false; }
-		if (!Wrapper->GetRaw(ERGBFormat::RGB, 8, Raw)) { return false; }
+		// RGBA, not RGB: the Windows RGB macro renames the enumerator, and 5.8
+		// only has RGBA and BGRA. R and G stay the first two bytes.
+		if (!Wrapper->GetRaw(ERGBFormat::RGBA, 8, Raw)) { return false; }
 		Width = Wrapper->GetWidth();
 		Height = Wrapper->GetHeight();
-		return Width > 1 && Height > 1 && Raw.Num() >= (int64)Width * Height * 3;
+		return Width > 1 && Height > 1 && Raw.Num() >= (int64)Width * Height * 4;
 	}
 
 	float HeightAt(const TArray64<uint8>& Raw, int32 Width, int32 Height, double X, double Z)
@@ -180,7 +182,7 @@ namespace
 		const double Gz = (Z - DetailOriginZ) / DetailSpacing;
 		const int32 Ix = FMath::Clamp((int32)Gx, 0, Width - 1);
 		const int32 Iz = FMath::Clamp((int32)Gz, 0, Height - 1);
-		const int32 Index = (Iz * Width + Ix) * 3;
+		const int32 Index = (Iz * Width + Ix) * 4;
 		const int32 Value = (int32)Raw[Index] * 256 + (int32)Raw[Index + 1];
 		return (float)Value / (float)DetailScale - (float)DetailOffset;
 	}

@@ -131,6 +131,8 @@ namespace IW
 			if (std::find(Ignore.begin(), Ignore.end(), Pair.first) != Ignore.end()) { continue; }
 			const PartRecord& Other = Pair.second;
 			if (!BuildModelDetail::Overlaps(Bounds, Records::BoundsOf(Other))) { continue; }
+			// A camera is only a point of view. Godot lets it sit inside anything.
+			if (R.Type == "camera" || Other.Type == "camera") { continue; }
 			if (Other.Material != R.Material) { return "Materials must be homogeneous to overlap."; }
 			if (Other.Type == R.Type && Other.Pos == R.Pos && Other.Size == R.Size && Other.Rot.IsNearlyEqual(R.Rot))
 			{

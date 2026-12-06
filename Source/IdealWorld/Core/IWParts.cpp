@@ -36,6 +36,7 @@ namespace IW
 			L.push_back(Row("plate", "Plate", "Structural", Vec3(1, 0.25, 1), 1.0, O, B));
 			L.push_back(Row("post", "Post", "Structural", Vec3(0.5, 1, 0.5), 1.0, O, B));
 			L.push_back(Row("rod", "Rod", "Structural", Vec3(0.25, 1, 0.25), 0.785398, O, C));
+			L.push_back(Row("ladder", "Ladder", "Structural", Vec3(1, 4, 0.25), 0.3, O, B));
 			L.push_back(Row("corner_wedge", "Corner wedge", "Advanced", Vec3(1, 1, 1), 0.166667, Vec3(-0.25, -0.25, -0.25), C));
 			L.push_back(Row("inverse_corner", "Inverse corner", "Advanced", Vec3(1, 1, 1), 0.833333, Vec3(-0.05, -0.05, -0.05), C));
 			L.push_back(Row("pyramid", "Pyramid", "Advanced", Vec3(1, 1, 1), 0.333333, Vec3(0, -0.25, 0), C));
@@ -44,6 +45,10 @@ namespace IW
 			L.push_back(Row("hemisphere", "Hemisphere", "Advanced", Vec3(1, 0.5, 1), 0.523599, Vec3(0, -0.125, 0), C));
 			L.push_back(Row("half_cylinder", "Half cylinder", "Advanced", Vec3(1, 0.5, 1), 0.785398, Vec3(0, -0.07559, 0), C));
 			L.push_back(Row("convex_curve", "Convex curve", "Advanced", Vec3(1, 1, 1), 0.785398, Vec3(-0.07559, -0.07559, 0), C));
+			L.push_back(Row("curved_wedge", "Curved wedge", "Advanced", Vec3(1, 1, 1), 0.666667, Vec3(-0.125, -0.1, 0), C));
+			L.push_back(Row("rounded_wedge", "Rounded wedge", "Advanced", Vec3(1, 1, 1), 0.523599, Vec3(-0.125, -0.16047, 0), C));
+			L.push_back(Row("half_cone", "Half cone", "Advanced", Vec3(1, 0.5, 1), 0.261799, Vec3(0, -0.18169, -0.25), C));
+			L.push_back(Row("half_frustum", "Tapered half cylinder", "Advanced", Vec3(1, 0.5, 1), 0.458149, Vec3(0, -0.15895, -0.10714), C));
 			L.push_back(Row("concave_curve", "Concave curve", "Advanced", Vec3(1, 1, 1), 0.214602, Vec3(-0.27665, -0.27665, 0), K));
 			L.push_back(Row("arch", "Arch", "Advanced", Vec3(1, 1, 1), 0.748673, Vec3(0, 0.11086, 0), K));
 			L.push_back(Row("ring", "Ring", "Advanced", Vec3(1, 1, 1), 0.502655, O, K));
@@ -75,6 +80,8 @@ namespace IW
 			L.push_back(Row("hitscan_gun", "Hit-scan gun", "Combat", Vec3(1, 1, 2), 0.3, O, B));
 			L.push_back(Row("large_cannon", "Large cannon", "Combat", Vec3(1, 1, 4), 0.3, O, B));
 			L.push_back(Row("ammo_generator", "Ammo generator", "Combat", Vec3(2, 2, 2), 0.7, O, B));
+			L.push_back(Row("reload_gate", "Reload gate", "Combat", Vec3(1, 0.5, 2), 0.8, O, B));
+			L.push_back(Row("seeker", "Seeker", "Combat", Vec3(1, 1, 1), 0.4, O, B));
 			L.push_back(Row("fluid_cylinder", "Fluid cylinder", "Fluid and Engine", Vec3(1, 1, 1), 0.5, O, B));
 			L.push_back(Row("pump", "Pump", "Fluid and Engine", Vec3(1, 1, 1), 0.5, O, B));
 			L.push_back(Row("valve", "Valve", "Fluid and Engine", Vec3(1, 1, 1), 0.3, O, B));
@@ -96,6 +103,7 @@ namespace IW
 			L.push_back(Row("lift_gas_tank", "Lift-gas tank", "Aero", Vec3(1, 1, 1), 0.1, O, B));
 			L.push_back(Row("input_block", "Input", "Logic", Vec3(1, 0.5, 1), 0.5, O, B));
 			L.push_back(Row("mouse_click", "Mouse click", "Logic", Vec3(1, 0.5, 1), 0.5, O, B));
+			L.push_back(Row("gamepad_input", "Controller input", "Logic", Vec3(1, 0.5, 1), 0.5, O, B));
 			L.push_back(Row("boolean_gate", "Boolean gate", "Logic", Vec3(1, 0.5, 1), 0.5, O, B));
 			L.push_back(Row("number_gate", "Number logic", "Logic", Vec3(1, 0.5, 1), 0.5, O, B));
 			L.push_back(Row("pid_controller", "PID controller", "Logic", Vec3(1, 0.5, 1), 0.5, O, B));
@@ -107,6 +115,7 @@ namespace IW
 			L.push_back(Row("graph_display", "Graph screen", "Logic", Vec3(4, 3, 0.25), 0.6, O, B));
 			L.push_back(Row("instrument", "Instrument", "Logic", Vec3(2, 2, 0.25), 0.6, O, B));
 			L.push_back(Row("seat", "Seat", "Misc", Vec3(3, 3, 3), 0.4, O, B));
+			L.push_back(Row("camera", "Camera", "Misc", Vec3(1, 1, 1), 0.5, O, B));
 			L.push_back(Row("anchor_block", "Anchor block", "Misc", Vec3(1, 1, 1), 0.9, O, B));
 			L.push_back(Row("dynamic_offsetter", "Dynamic offsetter", "Misc", Vec3(1, 1, 1), 0.8, O, B));
 			L.push_back(Row("magnet", "Electromagnet", "Misc", Vec3(2, 0.5, 2), 0.9, O, B));
@@ -142,6 +151,11 @@ namespace IW
 				{"magnet", Color(0.62f, 0.12f, 0.10f)},
 				{"winch", Color(0.95f, 0.72f, 0.10f)},
 				{"coupler", Color(0.35f, 0.37f, 0.40f)},
+				{"camera", Color(0.16f, 0.17f, 0.19f)},
+				{"reload_gate", Color(0.30f, 0.33f, 0.27f)},
+				{"seeker", Color(0.20f, 0.21f, 0.23f)},
+				{"ladder", Color(0.55f, 0.57f, 0.60f)},
+				{"gamepad_input", Color(0.20f, 0.21f, 0.23f)},
 			};
 			for (PartType& T : L)
 			{
@@ -221,7 +235,7 @@ namespace IW
 		bool IsControlPart(const std::string& Id)
 		{
 			return Id == "input_block" || Id == "boolean_gate" || Id == "number_gate" || Id == "pid_controller"
-				|| Id == "pwm_generator" || Id == "mouse_click";
+				|| Id == "pwm_generator" || Id == "mouse_click" || Id == "gamepad_input" || Id == "camera";
 		}
 	}
 
@@ -396,6 +410,30 @@ namespace IW
 				Choice("mode", "Mode", {"Hold", "Toggle", "Pulse"}),
 				Shown,
 			};
+			{
+				const std::vector<std::string> Controls = {
+					"A / Cross", "B / Circle", "X / Square", "Y / Triangle", "LB / L1", "RB / R1",
+					"LT / L2 trigger", "RT / R2 trigger",
+					"Left stick X (right +)", "Left stick Y (up +)", "Right stick X (right +)", "Right stick Y (up +)",
+					"D-pad up", "D-pad down", "D-pad left", "D-pad right",
+					"Left stick click (L3)", "Right stick click (R3)", "Menu / Options", "View / Create",
+				};
+				SettingDef Control = Choice("control", "Control", Controls);
+				Control.Default = PropValue::MakeChoice("Left stick Y (up +)");
+				SettingDef Second = Choice("second_control", "Second control (takes away)", Controls);
+				Second.Default = PropValue::MakeChoice("D-pad left");
+				T["gamepad_input"] = {
+					Control,
+					Choice("output", "Output", {"One control", "Number from two controls"}),
+					Second,
+					Choice("mode", "Mode", {"Hold", "Toggle", "Pulse"}),
+					Number("deadzone", "Dead zone (sticks and triggers)", "", 0.12, 0, 0.9, 0.01),
+					Number("curve", "Response curve (1 straight, 2 soft middle)", "", 1, 0.2, 5, 0.05),
+					Number("scale", "Value at full push", "", 1, -1000000, 1000000, 0.001),
+					FlagDef("invert", "Invert", false),
+					Shown,
+				};
+			}
 			T["boolean_gate"] = {
 				Choice("operation", "Gate", {"AND", "OR", "NOT", "XOR", "NAND", "NOR", "Latch", "Timer"}),
 				Number("seconds", "Timer length", "s", 1, 0, 100000, 0.01),
@@ -421,6 +459,16 @@ namespace IW
 				Shown,
 			};
 			T["distance_sensor"] = {Number("range", "Range", "m", 100, 0, 100000, 0.1)};
+			T["seeker"] = {
+				Number("range", "Range", "m", 4000, 0, 100000, 1),
+				Number("cone", "Cone (each way from its front)", "\xC2\xB0", 30, 0.5, 89, 0.5),
+				Choice("steer", "Steers what it is on", {"When let go", "Always", "Never"}),
+				Number("turn_g", "Turn limit", "g", 20, 0, 200, 0.5),
+				Number("delay", "Starts steering after being let go", "s", 0.5, 0, 30, 0.05),
+				Number("fuse", "Near output within (proximity fuse, 0 off)", "m", 0, 0, 1000, 0.5),
+				FlagDef("spread", "Split the targets with others let go at once", true),
+			};
+			T["camera"] = {Number("fov", "Field of view", "\xC2\xB0", 75, 30, 120, 1)};
 			T["instrument"] = {
 				Choice("kind", "Shows", {"Airspeed", "Altitude", "Artificial horizon", "Fuel", "Value"}),
 				Number("top", "Top of the dial (Airspeed m/s, Altitude m, Value)", "", 100, 0.000001, 1000000000, 0.001),
@@ -449,6 +497,12 @@ namespace IW
 
 			// --- Combat ---
 			T["explosive_block"] = {Number("blast_radius", "Blast radius", "m", 2, 0, 1000, 0.05)};
+			T["reload_gate"] = {
+				Number("reload_time", "Reload time", "s", 3, 0, 3600, 0.1),
+				Number("reloads", "Reloads (0 for no limit)", "", 0, 0, 100000, 1),
+				Number("safe_time", "Explosives safe after letting go", "s", 0.5, 0, 60, 0.05),
+				Number("push_speed", "Pushes it off at", "m/s", 0, 0, 100, 0.1),
+			};
 			T["machine_gun"] = {
 				Number("fire_rate", "Fire rate", "rounds/s", 10, 0, 1000, 0.1),
 				Number("range", "Range", "m", 500, 1, 10000, 1),
@@ -674,6 +728,7 @@ namespace IW
 			// Logic
 			M["input_block"] = {{}, {P("pressed", "Pressed", Bo), P("value", "Value", Nu)}};
 			M["mouse_click"] = {{}, {P("pressed", "Pressed", Bo), P("x", "Cursor X (-1 to 1)", Nu), P("y", "Cursor Y (-1 to 1)", Nu)}};
+			M["gamepad_input"] = {{}, {P("pressed", "Pressed", Bo), P("value", "Value", Nu)}};
 			M["boolean_gate"] = {{P("a", "A", Bo), P("b", "B", Bo)}, {P("result", "Result", Bo)}};
 			M["number_gate"] = {{P("a", "A", Nu), P("b", "B", Nu), P("c", "C", Nu)},
 				{P("result", "Result", Nu), P("is_true", "Comparison is true", Bo)}};
@@ -691,14 +746,23 @@ namespace IW
 			M["light_panel"] = {{P("on", "On", Bo), P("red", "Red (0 to 255)", Nu), P("green", "Green (0 to 255)", Nu),
 				P("blue", "Blue (0 to 255)", Nu)}, {}};
 			M["vanish_block"] = {{P("vanish", "Vanish", Bo)}, {}};
+			M["ladder"] = {{P("stowed", "Stowed (folded away)", Bo)}, {}};
 			// Combat
 			M["explosive_block"] = {{P("detonate", "Detonate", Bo)}, {}};
 			M["machine_gun"] = {GunIn, {}};
 			M["hitscan_gun"] = {GunIn, {P("firing", "Firing", Bo), P("hit_distance", "Distance to aim point", Nu)}};
 			M["large_cannon"] = {GunIn, {}};
+			M["reload_gate"] = {{P("release", "Release", Bo), P("reload_time", "Reload time (s)", Nu)},
+				{P("loaded", "Loaded", Bo), P("reloads", "Reloads used", Nu)}};
+			M["seeker"] = {{P("on", "On (on if not linked)", Bo)},
+				{P("locked", "Locked", Bo), P("bearing", "Bearing (\xC2\xB0 right)", Nu),
+					P("elevation", "Elevation (\xC2\xB0 up)", Nu), P("distance", "Distance", Nu),
+					P("closing", "Closing speed", Nu), P("health", "Target health", Nu),
+					P("near", "Near (proximity fuse)", Bo)}};
 			M["ammo_generator"] = {{}, {P("ammo", "Ammo supply", Am), P("stored", "Ammo stored", Nu)}};
 			// Misc
 			M["seat"] = {{}, {P("occupied", "Occupied", Bo)}};
+			M["camera"] = {{P("seat", "Seat (link a seat's Occupied here)", Bo)}, {}};
 			M["magnet"] = {{P("on", "On", Bo)}, {P("holding", "Holding", Bo)}};
 			M["winch"] = {{P("reel", "Reel (+1 in, -1 out)", Nu), P("grab", "Hook grabs", Bo)},
 				{P("length", "Rope length (m)", Nu), P("tension", "Tension (N)", Nu), P("holding", "Hook holding", Bo)}};

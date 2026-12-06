@@ -1,5 +1,6 @@
 #include "IWHUD.h"
 
+#include "IWBuild.h"
 #include "IWGameMode.h"
 #include "IWSession.h"
 
@@ -33,6 +34,11 @@ void AIWHUD::DrawHUD()
 		Y += UseFont == Small ? 16.0f : 20.0f;
 	};
 
+	const FString Stamp = IWBuild::Label();
+	float StampW = 0.0f;
+	float StampH = 0.0f;
+	GetTextSize(Stamp, StampW, StampH, Small ? Small : Font, 1.0f);
+	DrawText(Stamp, White, Canvas->SizeX - StampW - 16.0f, 12.0f, Small ? Small : Font, 1.0f, false);
 	Line(TEXT("Ideal World"), White, Font);
 	if (!Session)
 	{

@@ -486,12 +486,9 @@ void AIWSession::QuickSave()
 	Say(FString::Printf(TEXT("Saved %d parts to Saved/Builds/quicksave.json"), Core->Model.PartCount()));
 }
 
-bool AIWSession::ReadFile(const FString& Path, std::string& Out) const
+bool AIWSession::ReadTextFile(const FString& Path, FString& Out) const
 {
-	TArray<uint8> Bytes;
-	if (!FFileHelper::LoadFileToArray(Bytes, *Path) || Bytes.Num() == 0) { return false; }
-	Out.assign(reinterpret_cast<const char*>(Bytes.GetData()), (size_t)Bytes.Num());
-	return true;
+	return FFileHelper::LoadFileToString(Out, *Path) && !Out.IsEmpty();
 }
 
 void AIWSession::FrameBuild()
@@ -515,12 +512,13 @@ void AIWSession::LoadNamed(const FString& FileName)
 		return;
 	}
 	const FString Path = FPaths::Combine(FPaths::ProjectDir(), TEXT("saves"), FileName);
-	std::string Text;
-	if (!ReadFile(Path, Text))
+	FString Loaded;
+	if (!ReadTextFile(Path, Loaded))
 	{
 		Say(FString::Printf(TEXT("Could not read saves/%s"), *FileName));
 		return;
 	}
+	const std::string Text(TCHAR_TO_UTF8(*Loaded));
 	const IW::SaveFormat::LoadResult Result = IW::SaveFormat::LoadBuild(Core->Model, Text, TCHAR_TO_UTF8(*FPaths::GetBaseFilename(FileName)));
 	if (!Result.Error.empty())
 	{
