@@ -23,7 +23,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnPossess(APawn* InPawn) override;
-	virtual void PlayerTick(float DeltaTime, bool bGamePaused) override;
+	virtual void PlayerTick(float DeltaTime) override;
 
 	/** Where the build tool should look this frame. */
 	bool GetAimRay(FVector& Origin, FVector& Direction) const;
