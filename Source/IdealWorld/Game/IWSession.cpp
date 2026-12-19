@@ -72,6 +72,13 @@ void AIWSession::Tick(float DeltaSeconds)
 	IWDriveTick(Drive, DeltaSeconds, OccupiedSeat, Player);
 }
 
+void AIWSession::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// Unhook the drive from Chaos while the world and its solver still exist.
+	IWDriveStop(Drive);
+	Super::EndPlay(EndPlayReason);
+}
+
 void AIWSession::BeginPlay()
 {
 	Super::BeginPlay();
@@ -424,6 +431,8 @@ void AIWSession::ToggleSpawn()
 {
 	if (bSpawned)
 	{
+		// Stop the drive first: it holds the bodies' physics handles.
+		IWDriveStop(Drive);
 		for (AActor* Actor : Machines)
 		{
 			if (Actor) { Actor->Destroy(); }
@@ -432,7 +441,6 @@ void AIWSession::ToggleSpawn()
 		BodyCount = 0;
 		bSpawned = false;
 		OccupiedSeat = 0;
-		IWDriveStop(Drive);
 		SyncVisuals();
 		Say(TEXT("Back to build. The parts are where you left them."));
 		return;

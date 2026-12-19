@@ -145,3 +145,14 @@ The corner reads **Build 5.3**. The island was already in the previous build. Th
 3. Look past the far side of the pad. The ground rises into grass, then rock. Turn around, past the hangar. The shore is sand and the lake is translucent water, not another grey slab.
 4. Press 1 and place a block. It takes the material’s colour, roughness and metal. Press Enter to spawn. The grid disappears.
 5. Sit in a seat and scroll out. The figure’s legs fold. Space stands you up.
+
+## Build 5.3.2 — machines push on every physics step
+
+The corner reads **Build 5.3.2**. Motors, servos, pistons, solenoids, springs, clutches, brakes and gear meshes used to push once per rendered frame. They now push inside Chaos on every 240 Hz physics step, so a machine should behave the same at 30 FPS and at 144 FPS. The console variable `iw.DriveOnPhysicsStep 0` puts back the old once-per-frame path on the next spawn, for comparison.
+
+1. Compile. If the compile stops in `IWDrive.cpp`, paste the first error back. The likeliest spot is the four `GetX()`, `GetR()`, `GetV()`, `GetW()` lines in `FHandleIO::Read`.
+2. F11 loads the example car. Enter spawns it. Sit (E) and drive with the keys. It should drive and steer as it did in Build 5.3.
+3. Open the console (`~`) and type `t.MaxFPS 30`. Drive again. The car should feel the same as at full frame rate, not weaker or shakier. Type `t.MaxFPS 0` to undo.
+4. Build a spring between two blocks, with a high stiffness. Spawn. It should bounce and settle, not shake apart.
+5. Enter to return to the pad, then Enter to spawn again, a few times. No crash, and the car still drives each time.
+6. Optional: `iw.DriveOnPhysicsStep 0`, respawn, and repeat step 3. At 30 FPS the old path should feel softer or shakier. That difference is the fix.
