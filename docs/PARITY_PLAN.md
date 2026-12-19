@@ -269,6 +269,7 @@ Each build is one testing session. Do them in order. A build does not start unti
 | **4 (this branch)** | Sit with E, stand with Space, look through a camera linked to the seat, climb a ladder, and push a body with a force. Keys do not drive a machine until you are seated. |
 | **5 (this branch)** | Motors, servos, pistons, wheels, gears (slip correction), springs, clutches and brakes. Key inputs work only while seated. F11 loads `saves/example-car.json`: four driven wheels and two steering servos. |
 | **5.1** | The menus from the Build 39 tour that do not need a later system: title, save slots, pause, settings, parts guide, performance overlay, and a restyle of the build tools. The on-screen stamp says Build 5.1. Build 6 stays aero. |
+| **5.3.2** | Motors, servos, pistons, springs, clutches, brakes and gear meshes push inside Chaos on every 240 Hz step (a sim callback in `IWDrive.cpp`), not once per frame. Aero, buoyancy and engine forces in Builds 6 to 10 should run in the same callback. |
 | **6** | Aero panels, body drag, propellers, lift gas, centre of mass and centre of lift. A wing and a thruster leave the ground and can stall. |
 | **7** | Logic runs on the 240 Hz step, one tick of delay, same as Godot: inputs, gates, PID, PWM, sensors, instruments. Seated keys. A PID holds a wing level. |
 | **8** | Fluids and engines: tanks, pumps, the jet stack, rockets, fuel. Throttle a jet. |
